@@ -11,7 +11,12 @@ type BlockLayoutDataResponse struct {
 	Data entity.BlockLayout `json:"data,omitempty"`
 }
 
+type BlockLayoutGetDataResponse struct {
+	GeneralResponse
+	Data interface{} `json:"data"`
+}
+
 type BlockLayoutListResponse struct {
 	GeneralResponse
-	Data []entity.BlockLayout `json:"data,omitempty"`
+	Data []entity.BlockLayout `json:"data"`
 }

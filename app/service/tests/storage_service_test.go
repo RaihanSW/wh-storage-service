@@ -1,9 +1,9 @@
-package service
+package service_test
 
 // =============================================================================
 // CONTOH UNIT TEST — StorageService (CRUD di "Storage".storage).
 //
-// Jalankan:  go test ./app/service/ -run TestStorage -v
+// Jalankan:  go test ./app/service/tests/ -run TestStorage -v
 // =============================================================================
 
 import (
@@ -15,6 +15,7 @@ import (
 	"wh-storage-service/app/model/entity"
 	"wh-storage-service/app/model/request"
 	"wh-storage-service/app/repository"
+	"wh-storage-service/app/service"
 	"wh-storage-service/config"
 )
 
@@ -57,8 +58,8 @@ func (s *stubStorageRepo) DeleteStorageByUID(ctx context.Context, uid string) (i
 	return s.deleteRows, s.deleteErr
 }
 
-func newStorageService(repo *stubStorageRepo) StorageServiceInterface {
-	return NewStorageServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
+func newStorageService(repo *stubStorageRepo) service.StorageServiceInterface {
+	return service.NewStorageServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
 }
 
 // -----------------------------------------------------------------------------

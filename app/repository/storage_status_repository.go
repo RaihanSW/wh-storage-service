@@ -51,7 +51,7 @@ func (r *storageStatusRepository) GetAllStorageStatus(ctx context.Context) ([]en
 	}
 	defer rows.Close()
 
-	var list []entity.StorageStatus
+	list := make([]entity.StorageStatus, 0)
 	for rows.Next() {
 		var data entity.StorageStatus
 		if err := rows.Scan(&data.ID, &data.Name, &data.CreatedAt, &data.CreatedBy, &data.UpdatedAt, &data.UpdatedBy); err != nil {

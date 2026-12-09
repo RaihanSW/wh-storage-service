@@ -98,7 +98,7 @@ func (h *storageStatusHandler) StorageStatusGetAll(w http.ResponseWriter, r *htt
 // @Router /storage/status/{id} [get]
 func (h *storageStatusHandler) StorageStatusGetByID(w http.ResponseWriter, r *http.Request) {
 
-	var resp response.StorageStatusDataResponse
+	resp := response.StorageStatusGetDataResponse{Data: map[string]interface{}{}}
 
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {

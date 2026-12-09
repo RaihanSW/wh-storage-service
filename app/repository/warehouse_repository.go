@@ -57,7 +57,7 @@ func (r *warehouseRepository) GetAllWarehouse(ctx context.Context) ([]entity.War
 	}
 	defer rows.Close()
 
-	var list []entity.Warehouse
+	list := make([]entity.Warehouse, 0)
 	for rows.Next() {
 		var data entity.Warehouse
 		if err := scanWarehouse(rows, &data); err != nil {

@@ -1,9 +1,9 @@
-package service
+package service_test
 
 // =============================================================================
 // CONTOH UNIT TEST — StorageStatusService (lookup id+name).
 //
-// Jalankan:  go test ./app/service/ -run TestStorageStatus -v
+// Jalankan:  go test ./app/service/tests/ -run TestStorageStatus -v
 // =============================================================================
 
 import (
@@ -15,6 +15,7 @@ import (
 	"wh-storage-service/app/model/entity"
 	"wh-storage-service/app/model/request"
 	"wh-storage-service/app/repository"
+	"wh-storage-service/app/service"
 	"wh-storage-service/config"
 )
 
@@ -57,8 +58,8 @@ func (s *stubStorageStatusRepo) DeleteStorageStatusByID(ctx context.Context, id 
 	return s.deleteRows, s.deleteErr
 }
 
-func newStorageStatusService(repo *stubStorageStatusRepo) StorageStatusServiceInterface {
-	return NewStorageStatusServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
+func newStorageStatusService(repo *stubStorageStatusRepo) service.StorageStatusServiceInterface {
+	return service.NewStorageStatusServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
 }
 
 // -----------------------------------------------------------------------------

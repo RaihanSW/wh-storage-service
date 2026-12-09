@@ -11,7 +11,12 @@ type StorageStatusDataResponse struct {
 	Data entity.StorageStatus `json:"data,omitempty"`
 }
 
+type StorageStatusGetDataResponse struct {
+	GeneralResponse
+	Data interface{} `json:"data"`
+}
+
 type StorageStatusListResponse struct {
 	GeneralResponse
-	Data []entity.StorageStatus `json:"data,omitempty"`
+	Data []entity.StorageStatus `json:"data"`
 }

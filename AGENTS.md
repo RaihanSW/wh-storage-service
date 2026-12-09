@@ -94,7 +94,7 @@ Audit columns on every table: `created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIM
 ## Testing
 
 ```bash
-go test ./app/service/ -v
+go test ./app/service/tests/ -v
 ```
 
-Unit tests use hand-written stubs (`app/service/*_service_test.go`).
+Unit tests use hand-written stubs (`app/service/tests/*_service_test.go`).

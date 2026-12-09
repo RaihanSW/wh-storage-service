@@ -97,7 +97,7 @@ func (h *storageHandler) StorageGetAll(w http.ResponseWriter, r *http.Request) {
 // @Router /storage/{uid} [get]
 func (h *storageHandler) StorageGetByID(w http.ResponseWriter, r *http.Request) {
 
-	var resp response.StorageDataResponse
+	resp := response.StorageGetDataResponse{Data: map[string]interface{}{}}
 
 	uid := chi.URLParam(r, "uid")
 

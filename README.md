@@ -105,24 +105,24 @@ Shortcut Makefile: `make migrate-up`, `make migrate-down STEPS=n`,
 ## Testing
 
 Unit test memakai stub hand-written (tanpa DB/network), contoh:
-`app/service/storage_service_test.go` dan `app/service/warehouse_service_test.go`.
+`app/service/tests/storage_service_test.go` dan `app/service/tests/warehouse_service_test.go`.
 
 ```bash
-# semua test di package service
-go test ./app/service/
+# semua test service
+go test ./app/service/tests/
 
 # verbose — tampilkan tiap test & subtest
-go test ./app/service/ -v
+go test ./app/service/tests/ -v
 
 # semua test di project
 go test ./...
 
 # hanya test tertentu (regex)
-go test ./app/service/ -run TestStorage -v
+go test ./app/service/tests/ -run TestStorage -v
 
 # hanya satu subtest
-go test ./app/service/ -run 'TestStorageDelete/sukses' -v
+go test ./app/service/tests/ -run 'TestStorageDelete/sukses' -v
 
 # coverage
-go test ./app/service/ -coverprofile=cover.out && go tool cover -func=cover.out
+go test ./app/service/tests/ -coverprofile=cover.out && go tool cover -func=cover.out
 ```

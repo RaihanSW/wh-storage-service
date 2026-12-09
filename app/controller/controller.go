@@ -107,7 +107,7 @@ func (c *Controller) StartRoute() *http.Server {
 	r.Route("/block-layout", func(r chi.Router) {
 		r.Use(middleware.GetLogMiddleware(*c.cfg))
 		r.Post("/", c.blockLayoutHandler.BlockLayoutCreate)
-		r.Get("/", c.blockLayoutHandler.BlockLayoutGetAll)
+		r.Get("/", c.blockLayoutHandler.BlockLayoutGetList)
 		r.Get("/{id}", c.blockLayoutHandler.BlockLayoutGetByID)
 		r.Put("/{id}", c.blockLayoutHandler.BlockLayoutUpdate)
 		r.Delete("/{id}", c.blockLayoutHandler.BlockLayoutDelete)

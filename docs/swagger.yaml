@@ -76,8 +76,12 @@ info:
 paths:
   /block-layout:
     get:
-      description: list all block layouts
+      description: list block layouts, optionally filtered by warehouse
       parameters:
+      - description: Warehouse ID
+        in: query
+        name: warehouse_id
+        type: integer
       - description: Bearer token
         in: header
         name: Authorization

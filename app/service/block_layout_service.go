@@ -13,7 +13,7 @@ import (
 )
 
 type blockLayoutServiceImpl struct {
-	cfg            *config.ApplicationConfig
+	cfg             *config.ApplicationConfig
 	blockLayoutRepo repository.BlockLayoutRepositoryInterface
 }
 
@@ -22,7 +22,7 @@ func NewBlockLayoutServiceImpl(
 	blockLayoutRepo repository.BlockLayoutRepositoryInterface) BlockLayoutServiceInterface {
 
 	return &blockLayoutServiceImpl{
-		cfg:            cfg,
+		cfg:             cfg,
 		blockLayoutRepo: blockLayoutRepo,
 	}
 }
@@ -45,10 +45,22 @@ func (m *blockLayoutServiceImpl) BlockLayoutCreate(ctx context.Context, req requ
 	return data, http.StatusCreated, nil
 }
 
-func (m *blockLayoutServiceImpl) BlockLayoutGetAll(ctx context.Context) ([]entity.BlockLayout, int, error) {
+func (m *blockLayoutServiceImpl) BlockLayoutGetList(ctx context.Context, warehouseID *int) ([]entity.BlockLayout, int, error) {
+	if warehouseID != nil {
+		if *warehouseID <= 0 {
+			return nil, http.StatusBadRequest, fmt.Errorf("uc.BlockLayoutGetList: warehouse_id must be greater than zero")
+		}
+
+		data, err := m.blockLayoutRepo.GetBlockLayoutByWarehouseId(ctx, *warehouseID)
+		if err != nil {
+			return nil, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutGetList (GetBlockLayoutByWarehouseId): %v", err)
+		}
+		return data, http.StatusOK, nil
+	}
+
 	data, err := m.blockLayoutRepo.GetAllBlockLayout(ctx)
 	if err != nil {
-		return nil, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutGetAll (GetAllBlockLayout) : %v", err)
+		return nil, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutGetList (GetAllBlockLayout) : %v", err)
 	}
 
 	return data, http.StatusOK, nil

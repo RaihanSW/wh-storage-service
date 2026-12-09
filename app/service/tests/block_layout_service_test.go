@@ -1,9 +1,9 @@
-package service
+package service_test
 
 // =============================================================================
 // CONTOH UNIT TEST — BlockLayoutService (CRUD di "Storage".block_layout).
 //
-// Jalankan:  go test ./app/service/ -run TestBlockLayout -v
+// Jalankan:  go test ./app/service/tests/ -run TestBlockLayout -v
 // =============================================================================
 
 import (
@@ -15,24 +15,28 @@ import (
 	"wh-storage-service/app/model/entity"
 	"wh-storage-service/app/model/request"
 	"wh-storage-service/app/repository"
+	"wh-storage-service/app/service"
 	"wh-storage-service/config"
 )
 
 type stubBlockLayoutRepo struct {
 	repository.BlockLayoutRepositoryInterface
 
-	insertID   int
-	insertData entity.BlockLayout
-	insertErr  error
-	getAllData []entity.BlockLayout
-	getAllErr  error
-	getData    entity.BlockLayout
-	getErr     error
-	updateRows int64
-	updateErr  error
-	deleteID   int
-	deleteRows int64
-	deleteErr  error
+	insertID           int
+	insertData         entity.BlockLayout
+	insertErr          error
+	getAllData         []entity.BlockLayout
+	getAllErr          error
+	getByWarehouseID   int
+	getByWarehouseData []entity.BlockLayout
+	getByWarehouseErr  error
+	getData            entity.BlockLayout
+	getErr             error
+	updateRows         int64
+	updateErr          error
+	deleteID           int
+	deleteRows         int64
+	deleteErr          error
 }
 
 func (s *stubBlockLayoutRepo) InsertBlockLayout(ctx context.Context, data entity.BlockLayout) (int, error) {
@@ -42,6 +46,11 @@ func (s *stubBlockLayoutRepo) InsertBlockLayout(ctx context.Context, data entity
 
 func (s *stubBlockLayoutRepo) GetAllBlockLayout(ctx context.Context) ([]entity.BlockLayout, error) {
 	return s.getAllData, s.getAllErr
+}
+
+func (s *stubBlockLayoutRepo) GetBlockLayoutByWarehouseId(ctx context.Context, warehouseID int) ([]entity.BlockLayout, error) {
+	s.getByWarehouseID = warehouseID
+	return s.getByWarehouseData, s.getByWarehouseErr
 }
 
 func (s *stubBlockLayoutRepo) GetBlockLayoutByID(ctx context.Context, id int) (entity.BlockLayout, error) {
@@ -57,8 +66,8 @@ func (s *stubBlockLayoutRepo) DeleteBlockLayoutByID(ctx context.Context, id int)
 	return s.deleteRows, s.deleteErr
 }
 
-func newBlockLayoutService(repo *stubBlockLayoutRepo) BlockLayoutServiceInterface {
-	return NewBlockLayoutServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
+func newBlockLayoutService(repo *stubBlockLayoutRepo) service.BlockLayoutServiceInterface {
+	return service.NewBlockLayoutServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
 }
 
 // -----------------------------------------------------------------------------
@@ -93,19 +102,47 @@ func TestBlockLayoutCreate(t *testing.T) {
 	})
 }
 
-func TestBlockLayoutGetAll(t *testing.T) {
+func TestBlockLayoutGetList(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("sukses -> 200 + list", func(t *testing.T) {
+	t.Run("tanpa warehouse_id -> 200 + semua list", func(t *testing.T) {
 		repo := &stubBlockLayoutRepo{getAllData: []entity.BlockLayout{{ID: 1}, {ID: 2}}}
 		svc := newBlockLayoutService(repo)
 
-		data, status, err := svc.BlockLayoutGetAll(ctx)
+		data, status, err := svc.BlockLayoutGetList(ctx, nil)
 		if err != nil || status != http.StatusOK {
 			t.Fatalf("expect 200/nil, got %d/%v", status, err)
 		}
 		if len(data) != 2 {
 			t.Fatalf("expect 2 items, got %d", len(data))
+		}
+	})
+
+	t.Run("dengan warehouse_id -> memanggil repo berdasarkan warehouse", func(t *testing.T) {
+		warehouseID := 7
+		repo := &stubBlockLayoutRepo{getByWarehouseData: []entity.BlockLayout{{ID: 1, WarehouseID: warehouseID, WarehouseName: "Gudang A"}}}
+		svc := newBlockLayoutService(repo)
+
+		data, status, err := svc.BlockLayoutGetList(ctx, &warehouseID)
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("expect 200/nil, got %d/%v", status, err)
+		}
+		if repo.getByWarehouseID != warehouseID || len(data) != 1 || data[0].WarehouseName != "Gudang A" {
+			t.Fatalf("unexpected result/repository call: warehouse_id=%d data=%+v", repo.getByWarehouseID, data)
+		}
+	})
+
+	t.Run("warehouse_id tidak valid -> 400 tanpa memanggil repo", func(t *testing.T) {
+		warehouseID := 0
+		repo := &stubBlockLayoutRepo{}
+		svc := newBlockLayoutService(repo)
+
+		_, status, err := svc.BlockLayoutGetList(ctx, &warehouseID)
+		if err == nil || status != http.StatusBadRequest {
+			t.Fatalf("expect 400/error, got %d/%v", status, err)
+		}
+		if repo.getByWarehouseID != 0 {
+			t.Fatalf("repository should not be called for invalid warehouse_id")
 		}
 	})
 }

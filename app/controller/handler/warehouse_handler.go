@@ -98,7 +98,7 @@ func (h *warehouseHandler) WarehouseGetAll(w http.ResponseWriter, r *http.Reques
 // @Router /warehouse/{id} [get]
 func (h *warehouseHandler) WarehouseGetByID(w http.ResponseWriter, r *http.Request) {
 
-	var resp response.WarehouseDataResponse
+	resp := response.WarehouseGetDataResponse{Data: map[string]interface{}{}}
 
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {

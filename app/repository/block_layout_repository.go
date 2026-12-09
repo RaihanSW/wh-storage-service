@@ -58,16 +58,41 @@ func (r *blockLayoutRepository) GetAllBlockLayout(ctx context.Context) ([]entity
 	}
 	defer rows.Close()
 
-	var list []entity.BlockLayout
+	list := make([]entity.BlockLayout, 0)
 	for rows.Next() {
 		var data entity.BlockLayout
-		if err := scanBlockLayout(rows, &data); err != nil {
+		if err := scanBlockLayoutWithWarehouse(rows, &data); err != nil {
 			return nil, fmt.Errorf("repo.GetAllBlockLayout (Scan): %w", err)
 		}
 		list = append(list, data)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("repo.GetAllBlockLayout (Rows): %w", err)
+	}
+
+	return list, nil
+}
+
+func (r *blockLayoutRepository) GetBlockLayoutByWarehouseId(ctx context.Context, warehouseID int) ([]entity.BlockLayout, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.timeoutReplica)
+	defer cancel()
+
+	rows, err := r.dbReplica.QueryContext(ctx, query.GetBlockLayoutByWarehouseId, warehouseID)
+	if err != nil {
+		return nil, fmt.Errorf("repo.GetBlockLayoutByWarehouseId (QueryContext): %w", err)
+	}
+	defer rows.Close()
+
+	list := make([]entity.BlockLayout, 0)
+	for rows.Next() {
+		var data entity.BlockLayout
+		if err := scanBlockLayoutWithWarehouse(rows, &data); err != nil {
+			return nil, fmt.Errorf("repo.GetBlockLayoutByWarehouseId (Scan): %w", err)
+		}
+		list = append(list, data)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("repo.GetBlockLayoutByWarehouseId (Rows): %w", err)
 	}
 
 	return list, nil
@@ -140,7 +165,7 @@ func (r *blockLayoutRepository) DeleteBlockLayoutByID(ctx context.Context, id in
 	return ra, nil
 }
 
-func scanBlockLayout(rows *sql.Rows, data *entity.BlockLayout) error {
+func scanBlockLayoutWithWarehouse(rows *sql.Rows, data *entity.BlockLayout) error {
 	return rows.Scan(
 		&data.ID,
 		&data.WarehouseID,
@@ -152,5 +177,6 @@ func scanBlockLayout(rows *sql.Rows, data *entity.BlockLayout) error {
 		&data.CreatedBy,
 		&data.UpdatedAt,
 		&data.UpdatedBy,
+		&data.WarehouseName,
 	)
 }

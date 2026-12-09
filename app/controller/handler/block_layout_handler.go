@@ -62,19 +62,33 @@ func (h *blockLayoutHandler) BlockLayoutCreate(w http.ResponseWriter, r *http.Re
 	httpresponse.Response(w, r, resp, status)
 }
 
-// BlockLayoutGetAll handles list block layouts
+// BlockLayoutGetList handles listing block layouts
 // @Summary list block layouts
-// @Description list all block layouts
+// @Description list block layouts, optionally filtered by warehouse
 // @Tags block-layout
 // @Produce json
+// @Param	warehouse_id	query	int	false "Warehouse ID"
 // @Param	Authorization	header	string	false "Bearer token"
 // @Success 200 {object}  httpresponse.SetResponse
 // @Router /block-layout [get]
-func (h *blockLayoutHandler) BlockLayoutGetAll(w http.ResponseWriter, r *http.Request) {
+func (h *blockLayoutHandler) BlockLayoutGetList(w http.ResponseWriter, r *http.Request) {
 
 	var resp response.BlockLayoutListResponse
 
-	data, status, err := h.blockLayoutService.BlockLayoutGetAll(r.Context())
+	var warehouseID *int
+	query := r.URL.Query()
+	if query.Has("warehouse_id") {
+		rawWarehouseID := query.Get("warehouse_id")
+		id, err := strconv.Atoi(rawWarehouseID)
+		if err != nil {
+			httpresponse.ErrorHandler(r.Context(), err, http.StatusBadRequest, &resp.GeneralResponse)
+			httpresponse.Response(w, r, resp, http.StatusBadRequest)
+			return
+		}
+		warehouseID = &id
+	}
+
+	data, status, err := h.blockLayoutService.BlockLayoutGetList(r.Context(), warehouseID)
 	if err != nil {
 		httpresponse.ErrorHandler(r.Context(), err, status, &resp.GeneralResponse)
 		httpresponse.Response(w, r, resp, status)
@@ -98,7 +112,7 @@ func (h *blockLayoutHandler) BlockLayoutGetAll(w http.ResponseWriter, r *http.Re
 // @Router /block-layout/{id} [get]
 func (h *blockLayoutHandler) BlockLayoutGetByID(w http.ResponseWriter, r *http.Request) {
 
-	var resp response.BlockLayoutDataResponse
+	resp := response.BlockLayoutGetDataResponse{Data: map[string]interface{}{}}
 
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {

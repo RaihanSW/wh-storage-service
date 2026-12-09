@@ -17,7 +17,7 @@ const docTemplate = `{
     "paths": {
         "/block-layout": {
             "get": {
-                "description": "list all block layouts",
+                "description": "list block layouts, optionally filtered by warehouse",
                 "produces": [
                     "application/json"
                 ],
@@ -26,6 +26,12 @@ const docTemplate = `{
                 ],
                 "summary": "list block layouts",
                 "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Warehouse ID",
+                        "name": "warehouse_id",
+                        "in": "query"
+                    },
                     {
                         "type": "string",
                         "description": "Bearer token",

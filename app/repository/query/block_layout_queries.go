@@ -7,10 +7,20 @@ RETURNING id;
 `
 
 const GetAllBlockLayout = `
-SELECT id, warehouse_id, block_name, floor, x_sum, y_sum,
-	created_at, created_by, updated_at, updated_by
-FROM "Storage".block_layout
-ORDER BY id;
+SELECT bl.id, bl.warehouse_id, bl.block_name, bl.floor, bl.x_sum, bl.y_sum,
+	bl.created_at, bl.created_by, bl.updated_at, bl.updated_by, w.name
+FROM "Storage".block_layout bl
+JOIN "Storage".warehouse w ON w.id = bl.warehouse_id
+ORDER BY bl.id;
+`
+
+const GetBlockLayoutByWarehouseId = `
+SELECT bl.id, bl.warehouse_id, bl.block_name, bl.floor, bl.x_sum, bl.y_sum,
+	bl.created_at, bl.created_by, bl.updated_at, bl.updated_by, w.name
+FROM "Storage".block_layout bl
+JOIN "Storage".warehouse w ON w.id = bl.warehouse_id
+WHERE bl.warehouse_id = $1
+ORDER BY bl.id;
 `
 
 const GetBlockLayoutByID = `

@@ -1,9 +1,9 @@
-package service
+package service_test
 
 // =============================================================================
 // CONTOH UNIT TEST — WarehouseService (CRUD di "Storage".warehouse).
 //
-// Jalankan:  go test ./app/service/ -run TestWarehouse -v
+// Jalankan:  go test ./app/service/tests/ -run TestWarehouse -v
 // =============================================================================
 
 import (
@@ -15,6 +15,7 @@ import (
 	"wh-storage-service/app/model/entity"
 	"wh-storage-service/app/model/request"
 	"wh-storage-service/app/repository"
+	"wh-storage-service/app/service"
 	"wh-storage-service/config"
 )
 
@@ -57,8 +58,8 @@ func (s *stubWarehouseRepo) DeleteWarehouseByID(ctx context.Context, id int) (in
 	return s.deleteRows, s.deleteErr
 }
 
-func newWarehouseService(repo *stubWarehouseRepo) WarehouseServiceInterface {
-	return NewWarehouseServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
+func newWarehouseService(repo *stubWarehouseRepo) service.WarehouseServiceInterface {
+	return service.NewWarehouseServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
 }
 
 // -----------------------------------------------------------------------------

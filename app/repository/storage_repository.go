@@ -60,7 +60,7 @@ func (r *storageRepository) GetAllStorage(ctx context.Context) ([]entity.Storage
 	}
 	defer rows.Close()
 
-	var list []entity.Storage
+	list := make([]entity.Storage, 0)
 	for rows.Next() {
 		var data entity.Storage
 		if err := scanStorage(rows, &data); err != nil {

@@ -11,7 +11,12 @@ type WarehouseDataResponse struct {
 	Data entity.Warehouse `json:"data,omitempty"`
 }
 
+type WarehouseGetDataResponse struct {
+	GeneralResponse
+	Data interface{} `json:"data"`
+}
+
 type WarehouseListResponse struct {
 	GeneralResponse
-	Data []entity.Warehouse `json:"data,omitempty"`
+	Data []entity.Warehouse `json:"data"`
 }
