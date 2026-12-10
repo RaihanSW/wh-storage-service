@@ -25,7 +25,7 @@ func NewWarehouseHandler(warehouseService service.WarehouseServiceInterface) War
 
 // WarehouseCreate handles create warehouse
 // @Summary create warehouse
-// @Description create warehouse
+// @Description create warehouse and optionally its block layouts
 // @Tags warehouse
 // @Produce json
 // @Param	WarehouseRequest body  request.WarehouseRequest true "Create Warehouse Request Body"

@@ -57,10 +57,29 @@ definitions:
     required:
     - name
     type: object
+  request.WarehouseBlockLayoutRequest:
+    properties:
+      block_name:
+        type: string
+      floor:
+        type: string
+      warehouse_id:
+        type: integer
+      x_sum:
+        type: integer
+      y_sum:
+        type: integer
+    required:
+    - block_name
+    type: object
   request.WarehouseRequest:
     properties:
       address:
         type: string
+      block_layouts:
+        items:
+          $ref: '#/definitions/request.WarehouseBlockLayoutRequest'
+        type: array
       code:
         type: string
       name:
@@ -499,7 +518,7 @@ paths:
       tags:
       - warehouse
     post:
-      description: create warehouse
+      description: create warehouse and optionally its block layouts
       parameters:
       - description: Create Warehouse Request Body
         in: body

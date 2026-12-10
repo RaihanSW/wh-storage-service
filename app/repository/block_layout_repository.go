@@ -48,6 +48,41 @@ func (r *blockLayoutRepository) InsertBlockLayout(ctx context.Context, data enti
 	return id, nil
 }
 
+func (r *blockLayoutRepository) InsertBulkBlockLayouts(ctx context.Context, data []entity.BlockLayout) ([]entity.BlockLayout, error) {
+	if len(data) == 0 {
+		return data, nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("repo.InsertBulkBlockLayouts (BeginTx): %w", err)
+	}
+	defer tx.Rollback()
+
+	for i := range data {
+		item := data[i]
+		if err := tx.QueryRowContext(ctx, query.InsertBlockLayout,
+			item.WarehouseID,
+			item.BlockName,
+			item.Floor,
+			item.XSum,
+			item.YSum,
+			r.serviceName,
+		).Scan(&data[i].ID); err != nil {
+			return nil, fmt.Errorf("repo.InsertBulkBlockLayouts (Scan): %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("repo.InsertBulkBlockLayouts (Commit): %w", err)
+	}
+
+	return data, nil
+}
+
 func (r *blockLayoutRepository) GetAllBlockLayout(ctx context.Context) ([]entity.BlockLayout, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeoutReplica)
 	defer cancel()

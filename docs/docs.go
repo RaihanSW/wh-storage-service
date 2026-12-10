@@ -658,7 +658,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "create warehouse",
+                "description": "create warehouse and optionally its block layouts",
                 "produces": [
                     "application/json"
                 ],
@@ -922,6 +922,29 @@ const docTemplate = `{
                 }
             }
         },
+        "request.WarehouseBlockLayoutRequest": {
+            "type": "object",
+            "required": [
+                "block_name"
+            ],
+            "properties": {
+                "block_name": {
+                    "type": "string"
+                },
+                "floor": {
+                    "type": "string"
+                },
+                "warehouse_id": {
+                    "type": "integer"
+                },
+                "x_sum": {
+                    "type": "integer"
+                },
+                "y_sum": {
+                    "type": "integer"
+                }
+            }
+        },
         "request.WarehouseRequest": {
             "type": "object",
             "required": [
@@ -931,6 +954,12 @@ const docTemplate = `{
             "properties": {
                 "address": {
                     "type": "string"
+                },
+                "block_layouts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/request.WarehouseBlockLayoutRequest"
+                    }
                 },
                 "code": {
                     "type": "string"

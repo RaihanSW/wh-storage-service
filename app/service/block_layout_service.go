@@ -45,6 +45,31 @@ func (m *blockLayoutServiceImpl) BlockLayoutCreate(ctx context.Context, req requ
 	return data, http.StatusCreated, nil
 }
 
+func (m *blockLayoutServiceImpl) BlockLayoutBulkCreate(ctx context.Context, warehouseID int, reqs []request.WarehouseBlockLayoutRequest) ([]entity.BlockLayout, error) {
+	if len(reqs) == 0 {
+		return []entity.BlockLayout{}, nil
+	}
+
+	data := make([]entity.BlockLayout, 0, len(reqs))
+	zero := 0
+	for _, req := range reqs {
+		data = append(data, entity.BlockLayout{
+			WarehouseID: warehouseID,
+			BlockName:   req.BlockName,
+			Floor:       req.Floor,
+			XSum:        &zero,
+			YSum:        &zero,
+		})
+	}
+
+	created, err := m.blockLayoutRepo.InsertBulkBlockLayouts(ctx, data)
+	if err != nil {
+		return nil, fmt.Errorf("uc.BlockLayoutBulkCreate (InsertBulkBlockLayouts): %w", err)
+	}
+
+	return created, nil
+}
+
 func (m *blockLayoutServiceImpl) BlockLayoutGetList(ctx context.Context, warehouseID *int) ([]entity.BlockLayout, int, error) {
 	if warehouseID != nil {
 		if *warehouseID <= 0 {

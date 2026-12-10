@@ -17,6 +17,7 @@ import (
 	"wh-storage-service/app/repository"
 	"wh-storage-service/app/service"
 	"wh-storage-service/config"
+	"wh-storage-service/util"
 )
 
 type stubBlockLayoutRepo struct {
@@ -24,6 +25,7 @@ type stubBlockLayoutRepo struct {
 
 	insertID           int
 	insertData         entity.BlockLayout
+	insertDataList     []entity.BlockLayout
 	insertErr          error
 	getAllData         []entity.BlockLayout
 	getAllErr          error
@@ -42,6 +44,17 @@ type stubBlockLayoutRepo struct {
 func (s *stubBlockLayoutRepo) InsertBlockLayout(ctx context.Context, data entity.BlockLayout) (int, error) {
 	s.insertData = data
 	return s.insertID, s.insertErr
+}
+
+func (s *stubBlockLayoutRepo) InsertBulkBlockLayouts(ctx context.Context, data []entity.BlockLayout) ([]entity.BlockLayout, error) {
+	if s.insertErr != nil {
+		return nil, s.insertErr
+	}
+	for i := range data {
+		data[i].ID = i + 1
+	}
+	s.insertDataList = data
+	return data, nil
 }
 
 func (s *stubBlockLayoutRepo) GetAllBlockLayout(ctx context.Context) ([]entity.BlockLayout, error) {
@@ -100,6 +113,53 @@ func TestBlockLayoutCreate(t *testing.T) {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
 		}
 	})
+}
+
+func TestBlockLayoutBulkCreate(t *testing.T) {
+	repo := &stubBlockLayoutRepo{}
+	svc := newBlockLayoutService(repo)
+	xSum, ySum := 12, 8
+	requestWarehouseID := 999
+
+	created, err := svc.BlockLayoutBulkCreate(context.Background(), 7, []request.WarehouseBlockLayoutRequest{
+		{WarehouseID: &requestWarehouseID, BlockName: "A", XSum: &xSum, YSum: &ySum},
+		{BlockName: "B"},
+	})
+	if err != nil {
+		t.Fatalf("expect nil error, got %v", err)
+	}
+	if len(repo.insertDataList) != 2 {
+		t.Fatalf("expect 2 block layouts, got %d", len(repo.insertDataList))
+	}
+	if len(created) != 2 || created[0].ID != 1 || created[1].ID != 2 {
+		t.Fatalf("expected created layouts with repository IDs, got %+v", created)
+	}
+
+	for _, layout := range repo.insertDataList {
+		if layout.WarehouseID != 7 {
+			t.Errorf("expected warehouse_id 7, got %d", layout.WarehouseID)
+		}
+		if layout.XSum == nil || *layout.XSum != 0 || layout.YSum == nil || *layout.YSum != 0 {
+			t.Errorf("expected x_sum and y_sum to be 0, got %+v", layout)
+		}
+	}
+}
+
+func TestWarehouseRequestValidatesNestedBlockLayouts(t *testing.T) {
+	validRequest := request.WarehouseRequest{
+		Name:         "WH Jakarta",
+		Code:         "WHJKT",
+		BlockLayouts: []request.WarehouseBlockLayoutRequest{{BlockName: "A"}},
+	}
+	if _, err := util.ValidateRequest(context.Background(), validRequest); err != nil {
+		t.Fatalf("expected block layout without warehouse_id to be valid, got %v", err)
+	}
+
+	invalidRequest := validRequest
+	invalidRequest.BlockLayouts = []request.WarehouseBlockLayoutRequest{{}}
+	if _, err := util.ValidateRequest(context.Background(), invalidRequest); err == nil {
+		t.Fatal("expected missing block_name to fail validation")
+	}
 }
 
 func TestBlockLayoutGetList(t *testing.T) {

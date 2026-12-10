@@ -57,8 +57,8 @@ func main() {
 	generalService := service.NewGeneralServiceImpl(cfg, generalRepository)
 	storageService := service.NewStorageServiceImpl(cfg, storageRepository)
 	storageStatusService := service.NewStorageStatusServiceImpl(cfg, storageStatusRepository)
-	warehouseService := service.NewWarehouseServiceImpl(cfg, warehouseRepository)
 	blockLayoutService := service.NewBlockLayoutServiceImpl(cfg, blockLayoutRepository)
+	warehouseService := service.NewWarehouseServiceImpl(cfg, warehouseRepository, blockLayoutService)
 
 	// Init handler
 	generalHandler := apihandler.NewGeneralHandler(generalService)

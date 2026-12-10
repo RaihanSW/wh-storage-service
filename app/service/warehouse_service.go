@@ -13,17 +13,20 @@ import (
 )
 
 type warehouseServiceImpl struct {
-	cfg           *config.ApplicationConfig
-	warehouseRepo repository.WarehouseRepositoryInterface
+	cfg                *config.ApplicationConfig
+	warehouseRepo      repository.WarehouseRepositoryInterface
+	blockLayoutService BlockLayoutServiceInterface
 }
 
 func NewWarehouseServiceImpl(
 	cfg *config.ApplicationConfig,
-	warehouseRepo repository.WarehouseRepositoryInterface) WarehouseServiceInterface {
+	warehouseRepo repository.WarehouseRepositoryInterface,
+	blockLayoutService BlockLayoutServiceInterface) WarehouseServiceInterface {
 
 	return &warehouseServiceImpl{
-		cfg:           cfg,
-		warehouseRepo: warehouseRepo,
+		cfg:                cfg,
+		warehouseRepo:      warehouseRepo,
+		blockLayoutService: blockLayoutService,
 	}
 }
 
@@ -41,6 +44,12 @@ func (m *warehouseServiceImpl) WarehouseCreate(ctx context.Context, req request.
 	}
 
 	data.ID = id
+	blockLayouts, err := m.blockLayoutService.BlockLayoutBulkCreate(ctx, id, req.BlockLayouts)
+	if err != nil {
+		return entity.Warehouse{}, http.StatusInternalServerError, fmt.Errorf("uc.WarehouseCreate (BlockLayoutBulkCreate): %w", err)
+	}
+	data.BlockLayouts = blockLayouts
+
 	return data, http.StatusCreated, nil
 }
 

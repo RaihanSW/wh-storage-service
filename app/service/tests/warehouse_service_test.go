@@ -36,6 +36,21 @@ type stubWarehouseRepo struct {
 	deleteErr  error
 }
 
+type stubWarehouseBlockLayoutService struct {
+	service.BlockLayoutServiceInterface
+
+	warehouseID int
+	requests    []request.WarehouseBlockLayoutRequest
+	created     []entity.BlockLayout
+	err         error
+}
+
+func (s *stubWarehouseBlockLayoutService) BlockLayoutBulkCreate(ctx context.Context, warehouseID int, reqs []request.WarehouseBlockLayoutRequest) ([]entity.BlockLayout, error) {
+	s.warehouseID = warehouseID
+	s.requests = reqs
+	return s.created, s.err
+}
+
 func (s *stubWarehouseRepo) InsertWarehouse(ctx context.Context, data entity.Warehouse) (int, error) {
 	s.insertData = data
 	return s.insertID, s.insertErr
@@ -58,8 +73,12 @@ func (s *stubWarehouseRepo) DeleteWarehouseByID(ctx context.Context, id int) (in
 	return s.deleteRows, s.deleteErr
 }
 
-func newWarehouseService(repo *stubWarehouseRepo) service.WarehouseServiceInterface {
-	return service.NewWarehouseServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
+func newWarehouseService(repo *stubWarehouseRepo, blockLayoutServices ...*stubWarehouseBlockLayoutService) service.WarehouseServiceInterface {
+	blockLayoutService := &stubWarehouseBlockLayoutService{}
+	if len(blockLayoutServices) > 0 {
+		blockLayoutService = blockLayoutServices[0]
+	}
+	return service.NewWarehouseServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo, blockLayoutService)
 }
 
 // -----------------------------------------------------------------------------
@@ -69,9 +88,19 @@ func TestWarehouseCreate(t *testing.T) {
 
 	t.Run("sukses -> 201, id dari DB dipasang ke entity", func(t *testing.T) {
 		repo := &stubWarehouseRepo{insertID: 7}
-		svc := newWarehouseService(repo)
+		blockLayoutService := &stubWarehouseBlockLayoutService{
+			created: []entity.BlockLayout{{ID: 12, WarehouseID: 7, BlockName: "A"}},
+		}
+		svc := newWarehouseService(repo, blockLayoutService)
 
-		data, status, err := svc.WarehouseCreate(ctx, request.WarehouseRequest{Name: "WH Jakarta", Code: "WHJKT"})
+		xSum, ySum := 12, 8
+		data, status, err := svc.WarehouseCreate(ctx, request.WarehouseRequest{
+			Name: "WH Jakarta",
+			Code: "WHJKT",
+			BlockLayouts: []request.WarehouseBlockLayoutRequest{
+				{BlockName: "A", XSum: &xSum, YSum: &ySum},
+			},
+		})
 		if err != nil || status != http.StatusCreated {
 			t.Fatalf("expect 201/nil, got %d/%v", status, err)
 		}
@@ -81,13 +110,38 @@ func TestWarehouseCreate(t *testing.T) {
 		if repo.insertData.Name != "WH Jakarta" || repo.insertData.Code != "WHJKT" {
 			t.Fatalf("entity not mapped correctly: %+v", repo.insertData)
 		}
+		if blockLayoutService.warehouseID != 7 || len(blockLayoutService.requests) != 1 {
+			t.Fatalf("expected block layouts for warehouse 7, got warehouse_id=%d requests=%+v", blockLayoutService.warehouseID, blockLayoutService.requests)
+		}
+		if len(data.BlockLayouts) != 1 || data.BlockLayouts[0].ID != 12 || data.BlockLayouts[0].WarehouseID != 7 {
+			t.Fatalf("created block layouts missing from warehouse response: %+v", data.BlockLayouts)
+		}
 	})
 
 	t.Run("repo error -> 500", func(t *testing.T) {
 		repo := &stubWarehouseRepo{insertErr: errors.New("db down")}
-		svc := newWarehouseService(repo)
+		blockLayoutService := &stubWarehouseBlockLayoutService{}
+		svc := newWarehouseService(repo, blockLayoutService)
 
 		_, status, err := svc.WarehouseCreate(ctx, request.WarehouseRequest{Name: "X", Code: "X"})
+		if err == nil || status != http.StatusInternalServerError {
+			t.Fatalf("expect 500/error, got %d/%v", status, err)
+		}
+		if blockLayoutService.warehouseID != 0 {
+			t.Fatal("block layouts should not be created when warehouse insert fails")
+		}
+	})
+
+	t.Run("bulk block layout error -> 500", func(t *testing.T) {
+		repo := &stubWarehouseRepo{insertID: 7}
+		blockLayoutService := &stubWarehouseBlockLayoutService{err: errors.New("bulk insert failed")}
+		svc := newWarehouseService(repo, blockLayoutService)
+
+		_, status, err := svc.WarehouseCreate(ctx, request.WarehouseRequest{
+			Name:         "WH Jakarta",
+			Code:         "WHJKT",
+			BlockLayouts: []request.WarehouseBlockLayoutRequest{{BlockName: "A"}},
+		})
 		if err == nil || status != http.StatusInternalServerError {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
 		}
