@@ -38,12 +38,18 @@ func (m *storageServiceImpl) StorageCreate(ctx context.Context, req request.Stor
 		YRow:        req.YRow,
 	}
 
-	uid, err := m.storageRepo.InsertStorage(ctx, data)
+	data, inserted, err := m.storageRepo.InsertStorage(ctx, data)
 	if err != nil {
-		return entity.Storage{}, http.StatusInternalServerError, fmt.Errorf("uc.StorageCreate (InsertStorage) : %v", err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, repository.ErrStorageLocationConflict) {
+			status = http.StatusConflict
+		}
+		return entity.Storage{}, status, fmt.Errorf("uc.StorageCreate (InsertStorage): %w", err)
 	}
 
-	data.UID = uid
+	if !inserted {
+		return data, http.StatusOK, nil
+	}
 	return data, http.StatusCreated, nil
 }
 
@@ -80,7 +86,11 @@ func (m *storageServiceImpl) StorageUpdate(ctx context.Context, uid string, req 
 		YRow:        req.YRow,
 	})
 	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("uc.StorageUpdate (UpdateStorageByUID) : %v", err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, repository.ErrStorageLocationConflict) {
+			status = http.StatusConflict
+		}
+		return status, fmt.Errorf("uc.StorageUpdate (UpdateStorageByUID): %w", err)
 	}
 	if resultRows < 1 {
 		return http.StatusNotFound, fmt.Errorf("uc.StorageUpdate : storage not found")

@@ -22,23 +22,32 @@ import (
 type stubStorageRepo struct {
 	repository.StorageRepositoryInterface
 
-	insertUID  string
-	insertData entity.Storage
-	insertErr  error
-	getAllData []entity.Storage
-	getAllErr  error
-	getData    entity.Storage
-	getErr     error
-	updateRows int64
-	updateErr  error
-	deleteUID  string
-	deleteRows int64
-	deleteErr  error
+	insertUID        string
+	inserted         bool
+	insertDataResult entity.Storage
+	insertData       entity.Storage
+	insertErr        error
+	getAllData       []entity.Storage
+	getAllErr        error
+	getData          entity.Storage
+	getErr           error
+	updateRows       int64
+	updateErr        error
+	deleteUID        string
+	deleteRows       int64
+	deleteErr        error
 }
 
-func (s *stubStorageRepo) InsertStorage(ctx context.Context, data entity.Storage) (string, error) {
+func (s *stubStorageRepo) InsertStorage(ctx context.Context, data entity.Storage) (entity.Storage, bool, error) {
 	s.insertData = data
-	return s.insertUID, s.insertErr
+	if s.insertErr != nil {
+		return entity.Storage{}, false, s.insertErr
+	}
+	if s.insertDataResult.UID != "" {
+		return s.insertDataResult, s.inserted, nil
+	}
+	data.UID = s.insertUID
+	return data, s.inserted, nil
 }
 
 func (s *stubStorageRepo) GetAllStorage(ctx context.Context) ([]entity.Storage, error) {
@@ -68,14 +77,17 @@ func TestStorageCreate(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("sukses -> 201, uid dari DB dipasang ke entity", func(t *testing.T) {
-		repo := &stubStorageRepo{insertUID: "FEDCBA0987654321"}
+		repo := &stubStorageRepo{insertUID: "FEDCBA0987654321", inserted: true}
 		svc := newStorageService(repo)
+		xRow, yRow := 4, 8
 
 		data, status, err := svc.StorageCreate(ctx, request.StorageRequest{
 			Name:        "A-01-01",
 			WarehouseID: 1,
 			BlockID:     2,
 			Status:      1,
+			XRow:        &xRow,
+			YRow:        &yRow,
 		})
 		if err != nil || status != http.StatusCreated {
 			t.Fatalf("expect 201/nil, got %d/%v", status, err)
@@ -86,6 +98,9 @@ func TestStorageCreate(t *testing.T) {
 		if repo.insertData.Name != "A-01-01" || repo.insertData.WarehouseID != 1 || repo.insertData.BlockID != 2 {
 			t.Fatalf("entity not mapped correctly: %+v", repo.insertData)
 		}
+		if repo.insertData.XRow == nil || *repo.insertData.XRow != xRow || repo.insertData.YRow == nil || *repo.insertData.YRow != yRow {
+			t.Fatalf("coordinates were not passed to repository: %+v", repo.insertData)
+		}
 	})
 
 	t.Run("repo error -> 500", func(t *testing.T) {
@@ -95,6 +110,27 @@ func TestStorageCreate(t *testing.T) {
 		_, status, err := svc.StorageCreate(ctx, request.StorageRequest{Name: "S1", WarehouseID: 1, BlockID: 1, Status: 1})
 		if err == nil || status != http.StatusInternalServerError {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
+		}
+	})
+
+	t.Run("duplicate location -> 200 and returns existing storage", func(t *testing.T) {
+		repo := &stubStorageRepo{
+			insertDataResult: entity.Storage{
+				UID:         "EXISTING",
+				Name:        "Existing",
+				WarehouseID: 1,
+				BlockID:     2,
+				Status:      1,
+			},
+		}
+		svc := newStorageService(repo)
+
+		data, status, err := svc.StorageCreate(ctx, request.StorageRequest{Name: "S1", WarehouseID: 1, BlockID: 2, Status: 1})
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("expect 200/nil, got %d/%v", status, err)
+		}
+		if data.UID != "EXISTING" || data.Name != "Existing" {
+			t.Fatalf("expected existing storage result, got %+v", data)
 		}
 	})
 }
@@ -124,6 +160,7 @@ func TestStorageGetAll(t *testing.T) {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
 		}
 	})
+
 }
 
 func TestStorageGetByID(t *testing.T) {
@@ -183,6 +220,16 @@ func TestStorageUpdate(t *testing.T) {
 		status, err := svc.StorageUpdate(ctx, "S1", request.StorageRequest{})
 		if err == nil || status != http.StatusInternalServerError {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
+		}
+	})
+
+	t.Run("duplicate location -> 409", func(t *testing.T) {
+		repo := &stubStorageRepo{updateErr: repository.ErrStorageLocationConflict}
+		svc := newStorageService(repo)
+
+		status, err := svc.StorageUpdate(ctx, "S1", request.StorageRequest{})
+		if err == nil || status != http.StatusConflict {
+			t.Fatalf("expect 409/error, got %d/%v", status, err)
 		}
 	})
 }

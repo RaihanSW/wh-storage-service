@@ -3,12 +3,18 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"wh-storage-service/app/model/entity"
 	"wh-storage-service/app/repository/query"
 	"wh-storage-service/config"
+
+	"github.com/jackc/pgconn"
 )
+
+var ErrStorageLocationConflict = errors.New("storage location already exists")
 
 type storageRepository struct {
 	db             *sql.DB
@@ -28,7 +34,7 @@ func NewStorageRepositoryImpl(serviceName string, cfg config.DatabaseConfig, db 
 	}
 }
 
-func (r *storageRepository) InsertStorage(ctx context.Context, data entity.Storage) (string, error) {
+func (r *storageRepository) InsertStorage(ctx context.Context, data entity.Storage) (entity.Storage, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 
@@ -43,11 +49,24 @@ func (r *storageRepository) InsertStorage(ctx context.Context, data entity.Stora
 		data.YRow,
 		r.serviceName,
 	).Scan(&uid)
+	if errors.Is(err, sql.ErrNoRows) {
+		existing, lookupErr := scanStorageRow(r.db.QueryRowContext(ctx, query.GetStorageByLocation,
+			data.WarehouseID,
+			data.BlockID,
+			data.XRow,
+			data.YRow,
+		))
+		if lookupErr != nil {
+			return entity.Storage{}, false, fmt.Errorf("repo.InsertStorage (GetStorageByLocation): %w", lookupErr)
+		}
+		return existing, false, nil
+	}
 	if err != nil {
-		return "", fmt.Errorf("repo.InsertStorage (Scan): %w", err)
+		return entity.Storage{}, false, wrapStorageWriteError("repo.InsertStorage (Scan)", err)
 	}
 
-	return uid, nil
+	data.UID = uid
+	return data, true, nil
 }
 
 func (r *storageRepository) InsertBulkStorage(ctx context.Context, data []entity.Storage) (int, error) {
@@ -83,11 +102,26 @@ func (r *storageRepository) InsertBulkStorage(ctx context.Context, data []entity
 			r.serviceName,
 		)
 		if err != nil {
-			return 0, fmt.Errorf("repo.InsertBulkStorage (ExecContext): %w", err)
+			return 0, wrapStorageWriteError("repo.InsertBulkStorage (ExecContext)", err)
 		}
 		rowsAffected, err := result.RowsAffected()
 		if err != nil {
 			return 0, fmt.Errorf("repo.InsertBulkStorage (RowsAffected): %w", err)
+		}
+		if rowsAffected == 0 {
+			var locationExists bool
+			if err := tx.QueryRowContext(ctx, query.StorageLocationExists,
+				item.WarehouseID,
+				item.BlockID,
+				item.XRow,
+				item.YRow,
+			).Scan(&locationExists); err != nil {
+				return 0, fmt.Errorf("repo.InsertBulkStorage (StorageLocationExists): %w", err)
+			}
+			if !locationExists {
+				return 0, fmt.Errorf("repo.InsertBulkStorage: insert skipped by an unrelated unique constraint")
+			}
+			continue
 		}
 		count += int(rowsAffected)
 	}
@@ -166,7 +200,7 @@ func (r *storageRepository) UpdateStorageByUID(ctx context.Context, data entity.
 		data.UID,
 	)
 	if err != nil {
-		return 0, fmt.Errorf("repo.UpdateStorageByUID (ExecContext): %w", err)
+		return 0, wrapStorageWriteError("repo.UpdateStorageByUID (ExecContext)", err)
 	}
 
 	ra, err := res.RowsAffected()
@@ -175,6 +209,16 @@ func (r *storageRepository) UpdateStorageByUID(ctx context.Context, data entity.
 	}
 
 	return ra, nil
+}
+
+func wrapStorageWriteError(operation string, err error) error {
+	var postgresErr *pgconn.PgError
+	if errors.As(err, &postgresErr) &&
+		postgresErr.Code == "23505" &&
+		strings.HasPrefix(postgresErr.ConstraintName, "storage_location_") {
+		return fmt.Errorf("%s: %w: %w", operation, ErrStorageLocationConflict, err)
+	}
+	return fmt.Errorf("%s: %w", operation, err)
 }
 
 func (r *storageRepository) DeleteStorageByUID(ctx context.Context, uid string) (int64, error) {
@@ -195,7 +239,21 @@ func (r *storageRepository) DeleteStorageByUID(ctx context.Context, uid string) 
 }
 
 func scanStorage(rows *sql.Rows, data *entity.Storage) error {
-	return rows.Scan(
+	scanned, err := scanStorageRow(rows)
+	if err != nil {
+		return err
+	}
+	*data = scanned
+	return nil
+}
+
+type storageRowScanner interface {
+	Scan(dest ...interface{}) error
+}
+
+func scanStorageRow(row storageRowScanner) (entity.Storage, error) {
+	var data entity.Storage
+	err := row.Scan(
 		&data.UID,
 		&data.Name,
 		&data.GoodsUID,
@@ -209,4 +267,8 @@ func scanStorage(rows *sql.Rows, data *entity.Storage) error {
 		&data.UpdatedAt,
 		&data.UpdatedBy,
 	)
+	if err != nil {
+		return entity.Storage{}, err
+	}
+	return data, nil
 }

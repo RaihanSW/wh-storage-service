@@ -29,6 +29,7 @@ func NewStorageHandler(storageService service.StorageServiceInterface) StorageHa
 // @Produce json
 // @Param	StorageRequest body  request.StorageRequest true "Create Storage Request Body"
 // @Param	Authorization	header	string	false "Bearer token"
+// @Success 200 {object}  httpresponse.SetResponse
 // @Success 201 {object}  httpresponse.SetResponse
 // @Failure 400 {object}  httpresponse.SetResponse
 // @Router /storage [post]
@@ -124,6 +125,7 @@ func (h *storageHandler) StorageGetByID(w http.ResponseWriter, r *http.Request) 
 // @Success 200 {object}  httpresponse.SetResponse
 // @Failure 400 {object}  httpresponse.SetResponse
 // @Failure 404 {object}  httpresponse.SetResponse
+// @Failure 409 {object}  httpresponse.SetResponse
 // @Router /storage/{uid} [put]
 func (h *storageHandler) StorageUpdate(w http.ResponseWriter, r *http.Request) {
 

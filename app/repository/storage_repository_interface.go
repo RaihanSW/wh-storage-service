@@ -6,7 +6,7 @@ import (
 )
 
 type StorageRepositoryInterface interface {
-	InsertStorage(ctx context.Context, data entity.Storage) (string, error)
+	InsertStorage(ctx context.Context, data entity.Storage) (entity.Storage, bool, error)
 	InsertBulkStorage(ctx context.Context, data []entity.Storage) (int, error)
 	GetAllStorage(ctx context.Context) ([]entity.Storage, error)
 	GetStorageByUID(ctx context.Context, uid string) (entity.Storage, error)

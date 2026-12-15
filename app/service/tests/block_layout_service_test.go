@@ -51,6 +51,9 @@ type stubBlockLayoutStorageRepo struct {
 
 func (s *stubBlockLayoutStorageRepo) InsertBulkStorage(ctx context.Context, data []entity.Storage) (int, error) {
 	s.insertData = data
+	if errors.Is(s.insertErr, repository.ErrStorageLocationConflict) {
+		return 0, nil
+	}
 	if s.insertErr != nil {
 		return 0, s.insertErr
 	}
@@ -430,6 +433,26 @@ func TestBlockLayoutUpdate(t *testing.T) {
 		})
 		if err == nil || status != http.StatusInternalServerError {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
+		}
+	})
+
+	t.Run("duplicate storage location is skipped", func(t *testing.T) {
+		newX, newY := 1, 1
+		layoutRepo := &stubBlockLayoutRepo{
+			getData:    entity.BlockLayout{ID: 5},
+			updateRows: 1,
+		}
+		storageRepo := &stubBlockLayoutStorageRepo{insertErr: repository.ErrStorageLocationConflict}
+		svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+		count, status, err := svc.BlockLayoutUpdate(ctx, 5, request.BlockLayoutRequest{
+			WarehouseID: 7,
+			BlockName:   "A",
+			XSum:        &newX,
+			YSum:        &newY,
+		})
+		if err != nil || status != http.StatusOK || count != 0 {
+			t.Fatalf("expect 200/no error/zero created, got count=%d status=%d err=%v", count, status, err)
 		}
 	})
 }

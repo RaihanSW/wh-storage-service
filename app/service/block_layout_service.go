@@ -51,7 +51,11 @@ func (m *blockLayoutServiceImpl) BlockLayoutCreate(ctx context.Context, req requ
 	data.ID = id
 	storageCount, err := m.validateAndCreateStorage(ctx, data, 0, 0)
 	if err != nil {
-		return entity.BlockLayout{}, 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutCreate (create storage): %w", err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, repository.ErrStorageLocationConflict) {
+			status = http.StatusConflict
+		}
+		return entity.BlockLayout{}, 0, status, fmt.Errorf("uc.BlockLayoutCreate (create storage): %w", err)
 	}
 
 	return data, storageCount, http.StatusCreated, nil
@@ -152,7 +156,11 @@ func (m *blockLayoutServiceImpl) BlockLayoutUpdate(ctx context.Context, id int, 
 	}
 	storageCount, err := m.validateAndCreateStorage(ctx, updatedData, dimensionValue(oldData.XSum), dimensionValue(oldData.YSum))
 	if err != nil {
-		return 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutUpdate (create storage): %w", err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, repository.ErrStorageLocationConflict) {
+			status = http.StatusConflict
+		}
+		return 0, status, fmt.Errorf("uc.BlockLayoutUpdate (create storage): %w", err)
 	}
 
 	return storageCount, http.StatusOK, nil
@@ -210,15 +218,15 @@ func (m *blockLayoutServiceImpl) validateAndCreateStorage(ctx context.Context, l
 	}
 
 	if totalXRow > 0 {
-		for x := oldXSum; x < newXSum; x++ {
-			for y := 0; y < oldYSum; y++ {
+		for x := oldXSum + 1; x == newXSum; x++ {
+			for y := 1; y < oldYSum; y++ {
 				appendStorage(x, y)
 			}
 		}
 	}
 	if totalYRow > 0 {
-		for y := oldYSum; y < newYSum; y++ {
-			for x := 0; x < oldXSum; x++ {
+		for y := oldYSum + 1; y == newYSum; y++ {
+			for x := 1; x < oldXSum; x++ {
 				appendStorage(x, y)
 			}
 		}

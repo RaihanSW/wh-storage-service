@@ -4,13 +4,37 @@ const InsertStorage = `
 INSERT INTO "Storage".storage
 	(name, goods_uid, warehouse_id, block_id, status, x_row, y_row, created_by, updated_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+ON CONFLICT DO NOTHING
 RETURNING uid;
 `
 
 const InsertBulkStorage = `
 INSERT INTO "Storage".storage
 	(name, goods_uid, warehouse_id, block_id, status, x_row, y_row, created_by, updated_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+ON CONFLICT DO NOTHING;
+`
+
+const GetStorageByLocation = `
+SELECT uid, name, goods_uid, warehouse_id, block_id, status, x_row, y_row,
+	created_at, created_by, updated_at, updated_by
+FROM "Storage".storage
+WHERE warehouse_id = $1
+	AND block_id = $2
+	AND x_row IS NOT DISTINCT FROM $3
+	AND y_row IS NOT DISTINCT FROM $4
+LIMIT 1;
+`
+
+const StorageLocationExists = `
+SELECT EXISTS (
+	SELECT 1
+	FROM "Storage".storage
+	WHERE warehouse_id = $1
+		AND block_id = $2
+		AND x_row IS NOT DISTINCT FROM $3
+		AND y_row IS NOT DISTINCT FROM $4
+);
 `
 
 const GetAllStorage = `
