@@ -15,19 +15,26 @@ import (
 type blockLayoutServiceImpl struct {
 	cfg             *config.ApplicationConfig
 	blockLayoutRepo repository.BlockLayoutRepositoryInterface
+	storageRepo     repository.StorageRepositoryInterface
 }
 
 func NewBlockLayoutServiceImpl(
 	cfg *config.ApplicationConfig,
-	blockLayoutRepo repository.BlockLayoutRepositoryInterface) BlockLayoutServiceInterface {
+	blockLayoutRepo repository.BlockLayoutRepositoryInterface,
+	storageRepo repository.StorageRepositoryInterface) BlockLayoutServiceInterface {
 
 	return &blockLayoutServiceImpl{
 		cfg:             cfg,
 		blockLayoutRepo: blockLayoutRepo,
+		storageRepo:     storageRepo,
 	}
 }
 
-func (m *blockLayoutServiceImpl) BlockLayoutCreate(ctx context.Context, req request.BlockLayoutRequest) (entity.BlockLayout, int, error) {
+func (m *blockLayoutServiceImpl) BlockLayoutCreate(ctx context.Context, req request.BlockLayoutRequest) (entity.BlockLayout, int, int, error) {
+	if err := validateBlockLayoutDimensions(req.XSum, req.YSum); err != nil {
+		return entity.BlockLayout{}, 0, http.StatusBadRequest, err
+	}
+
 	data := entity.BlockLayout{
 		WarehouseID: req.WarehouseID,
 		BlockName:   req.BlockName,
@@ -38,11 +45,16 @@ func (m *blockLayoutServiceImpl) BlockLayoutCreate(ctx context.Context, req requ
 
 	id, err := m.blockLayoutRepo.InsertBlockLayout(ctx, data)
 	if err != nil {
-		return entity.BlockLayout{}, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutCreate (InsertBlockLayout) : %v", err)
+		return entity.BlockLayout{}, 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutCreate (InsertBlockLayout): %w", err)
 	}
 
 	data.ID = id
-	return data, http.StatusCreated, nil
+	storageCount, err := m.validateAndCreateStorage(ctx, data, 0, 0)
+	if err != nil {
+		return entity.BlockLayout{}, 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutCreate (create storage): %w", err)
+	}
+
+	return data, storageCount, http.StatusCreated, nil
 }
 
 func (m *blockLayoutServiceImpl) BlockLayoutBulkCreate(ctx context.Context, warehouseID int, reqs []request.WarehouseBlockLayoutRequest) ([]entity.BlockLayout, error) {
@@ -103,7 +115,19 @@ func (m *blockLayoutServiceImpl) BlockLayoutGetByID(ctx context.Context, id int)
 	return data, http.StatusOK, nil
 }
 
-func (m *blockLayoutServiceImpl) BlockLayoutUpdate(ctx context.Context, id int, req request.BlockLayoutRequest) (int, error) {
+func (m *blockLayoutServiceImpl) BlockLayoutUpdate(ctx context.Context, id int, req request.BlockLayoutRequest) (int, int, error) {
+	if err := validateBlockLayoutDimensions(req.XSum, req.YSum); err != nil {
+		return 0, http.StatusBadRequest, err
+	}
+
+	oldData, err := m.blockLayoutRepo.GetBlockLayoutByID(ctx, id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, http.StatusNotFound, fmt.Errorf("uc.BlockLayoutUpdate: block layout not found")
+	case err != nil:
+		return 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutUpdate (GetBlockLayoutByID): %w", err)
+	}
+
 	resultRows, err := m.blockLayoutRepo.UpdateBlockLayoutByID(ctx, entity.BlockLayout{
 		ID:          id,
 		WarehouseID: req.WarehouseID,
@@ -113,13 +137,116 @@ func (m *blockLayoutServiceImpl) BlockLayoutUpdate(ctx context.Context, id int, 
 		YSum:        req.YSum,
 	})
 	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutUpdate (UpdateBlockLayoutByID) : %v", err)
+		return 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutUpdate (UpdateBlockLayoutByID): %w", err)
 	}
 	if resultRows < 1 {
-		return http.StatusNotFound, fmt.Errorf("uc.BlockLayoutUpdate : block layout not found")
+		return 0, http.StatusNotFound, fmt.Errorf("uc.BlockLayoutUpdate: block layout not found")
 	}
 
-	return http.StatusOK, nil
+	updatedData := entity.BlockLayout{
+		ID:          id,
+		WarehouseID: req.WarehouseID,
+		BlockName:   req.BlockName,
+		XSum:        req.XSum,
+		YSum:        req.YSum,
+	}
+	storageCount, err := m.validateAndCreateStorage(ctx, updatedData, dimensionValue(oldData.XSum), dimensionValue(oldData.YSum))
+	if err != nil {
+		return 0, http.StatusInternalServerError, fmt.Errorf("uc.BlockLayoutUpdate (create storage): %w", err)
+	}
+
+	return storageCount, http.StatusOK, nil
+}
+
+const emptyStorageStatusID = 1
+
+func validateBlockLayoutDimensions(xSum, ySum *int) error {
+	if xSum != nil && *xSum < 0 {
+		return fmt.Errorf("x_sum must not be negative")
+	}
+	if ySum != nil && *ySum < 0 {
+		return fmt.Errorf("y_sum must not be negative")
+	}
+	return nil
+}
+
+func dimensionValue(value *int) int {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
+func (m *blockLayoutServiceImpl) validateAndCreateStorage(ctx context.Context, layout entity.BlockLayout, oldXSum, oldYSum int) (int, error) {
+	newXSum := dimensionValue(layout.XSum)
+	newYSum := dimensionValue(layout.YSum)
+	if err := validateBlockLayoutDimensions(layout.XSum, layout.YSum); err != nil {
+		return 0, err
+	}
+
+	totalXRow := newXSum - oldXSum
+	if totalXRow < 0 {
+		totalXRow = 0
+	}
+	totalYRow := newYSum - oldYSum
+	if totalYRow < 0 {
+		totalYRow = 0
+	}
+	if totalXRow == 0 && totalYRow == 0 {
+		return 0, nil
+	}
+
+	storages := make([]entity.Storage, 0)
+	appendStorage := func(x, y int) {
+		xRow, yRow := x, y
+		storages = append(storages, entity.Storage{
+			Name:        fmt.Sprintf("%s-%s%d", layout.BlockName, columnName(x), y),
+			WarehouseID: layout.WarehouseID,
+			BlockID:     layout.ID,
+			Status:      emptyStorageStatusID,
+			XRow:        &xRow,
+			YRow:        &yRow,
+		})
+	}
+
+	if totalXRow > 0 {
+		for x := oldXSum; x < newXSum; x++ {
+			for y := 0; y < oldYSum; y++ {
+				appendStorage(x, y)
+			}
+		}
+	}
+	if totalYRow > 0 {
+		for y := oldYSum; y < newYSum; y++ {
+			for x := 0; x < oldXSum; x++ {
+				appendStorage(x, y)
+			}
+		}
+	}
+	if totalXRow > 0 && totalYRow > 0 {
+		for x := oldXSum; x < newXSum; x++ {
+			for y := oldYSum; y < newYSum; y++ {
+				appendStorage(x, y)
+			}
+		}
+	}
+
+	if len(storages) == 0 {
+		return 0, nil
+	}
+	count, err := m.storageRepo.InsertBulkStorage(ctx, storages)
+	if err != nil {
+		return 0, fmt.Errorf("InsertBulkStorage: %w", err)
+	}
+	return count, nil
+}
+
+func columnName(x int) string {
+	name := ""
+	for x++; x > 0; x = (x - 1) / 26 {
+		name = string(rune('A'+(x-1)%26)) + name
+	}
+	return name
 }
 
 func (m *blockLayoutServiceImpl) BlockLayoutDelete(ctx context.Context, id int) (int, error) {

@@ -49,7 +49,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "create block layout",
+                "description": "create block layout and generate storage for its dimensions",
                 "produces": [
                     "application/json"
                 ],
@@ -78,7 +78,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.BlockLayoutDataResponse"
                         }
                     },
                     "400": {
@@ -131,7 +131,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "update block layout by id",
+                "description": "update block layout by id and generate storage for expanded dimensions",
                 "produces": [
                     "application/json"
                 ],
@@ -167,7 +167,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.BlockLayoutResponse"
                         }
                     },
                     "400": {
@@ -835,6 +835,44 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "entity.BlockLayout": {
+            "type": "object",
+            "properties": {
+                "block_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "floor": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "warehouse_id": {
+                    "type": "integer"
+                },
+                "warehouse_name": {
+                    "type": "string"
+                },
+                "x_sum": {
+                    "type": "integer"
+                },
+                "y_sum": {
+                    "type": "integer"
+                }
+            }
+        },
         "httpresponse.SetResponse": {
             "type": "object",
             "properties": {
@@ -968,6 +1006,37 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ttl_area": {
+                    "type": "integer"
+                }
+            }
+        },
+        "response.BlockLayoutDataResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/entity.BlockLayout"
+                },
+                "is_success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "storage_created_count": {
+                    "type": "integer"
+                }
+            }
+        },
+        "response.BlockLayoutResponse": {
+            "type": "object",
+            "properties": {
+                "is_success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "storage_created_count": {
                     "type": "integer"
                 }
             }

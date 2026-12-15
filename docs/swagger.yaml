@@ -1,4 +1,29 @@
 definitions:
+  entity.BlockLayout:
+    properties:
+      block_name:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      floor:
+        type: string
+      id:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      warehouse_id:
+        type: integer
+      warehouse_name:
+        type: string
+      x_sum:
+        type: integer
+      y_sum:
+        type: integer
+    type: object
   httpresponse.SetResponse:
     properties:
       warehouse:
@@ -90,6 +115,26 @@ definitions:
     - code
     - name
     type: object
+  response.BlockLayoutDataResponse:
+    properties:
+      data:
+        $ref: '#/definitions/entity.BlockLayout'
+      is_success:
+        type: boolean
+      message:
+        type: string
+      storage_created_count:
+        type: integer
+    type: object
+  response.BlockLayoutResponse:
+    properties:
+      is_success:
+        type: boolean
+      message:
+        type: string
+      storage_created_count:
+        type: integer
+    type: object
 info:
   contact: {}
 paths:
@@ -116,7 +161,7 @@ paths:
       tags:
       - block-layout
     post:
-      description: create block layout
+      description: create block layout and generate storage for its dimensions
       parameters:
       - description: Create Block Layout Request Body
         in: body
@@ -134,7 +179,7 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.BlockLayoutDataResponse'
         "400":
           description: Bad Request
           schema:
@@ -196,7 +241,7 @@ paths:
       tags:
       - block-layout
     put:
-      description: update block layout by id
+      description: update block layout by id and generate storage for expanded dimensions
       parameters:
       - description: Block Layout ID
         in: path
@@ -219,7 +264,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.BlockLayoutResponse'
         "400":
           description: Bad Request
           schema:

@@ -50,6 +50,54 @@ func (r *storageRepository) InsertStorage(ctx context.Context, data entity.Stora
 	return uid, nil
 }
 
+func (r *storageRepository) InsertBulkStorage(ctx context.Context, data []entity.Storage) (int, error) {
+	if len(data) == 0 {
+		return 0, nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("repo.InsertBulkStorage (BeginTx): %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.PrepareContext(ctx, query.InsertBulkStorage)
+	if err != nil {
+		return 0, fmt.Errorf("repo.InsertBulkStorage (PrepareContext): %w", err)
+	}
+	defer stmt.Close()
+
+	count := 0
+	for _, item := range data {
+		result, err := stmt.ExecContext(ctx,
+			item.Name,
+			item.GoodsUID,
+			item.WarehouseID,
+			item.BlockID,
+			item.Status,
+			item.XRow,
+			item.YRow,
+			r.serviceName,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("repo.InsertBulkStorage (ExecContext): %w", err)
+		}
+		rowsAffected, err := result.RowsAffected()
+		if err != nil {
+			return 0, fmt.Errorf("repo.InsertBulkStorage (RowsAffected): %w", err)
+		}
+		count += int(rowsAffected)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("repo.InsertBulkStorage (Commit): %w", err)
+	}
+	return count, nil
+}
+
 func (r *storageRepository) GetAllStorage(ctx context.Context) ([]entity.Storage, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeoutReplica)
 	defer cancel()

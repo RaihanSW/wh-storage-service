@@ -24,6 +24,7 @@ type stubBlockLayoutRepo struct {
 	repository.BlockLayoutRepositoryInterface
 
 	insertID           int
+	insertCalled       bool
 	insertData         entity.BlockLayout
 	insertDataList     []entity.BlockLayout
 	insertErr          error
@@ -41,7 +42,23 @@ type stubBlockLayoutRepo struct {
 	deleteErr          error
 }
 
+type stubBlockLayoutStorageRepo struct {
+	repository.StorageRepositoryInterface
+
+	insertData []entity.Storage
+	insertErr  error
+}
+
+func (s *stubBlockLayoutStorageRepo) InsertBulkStorage(ctx context.Context, data []entity.Storage) (int, error) {
+	s.insertData = data
+	if s.insertErr != nil {
+		return 0, s.insertErr
+	}
+	return len(data), nil
+}
+
 func (s *stubBlockLayoutRepo) InsertBlockLayout(ctx context.Context, data entity.BlockLayout) (int, error) {
+	s.insertCalled = true
 	s.insertData = data
 	return s.insertID, s.insertErr
 }
@@ -79,8 +96,14 @@ func (s *stubBlockLayoutRepo) DeleteBlockLayoutByID(ctx context.Context, id int)
 	return s.deleteRows, s.deleteErr
 }
 
-func newBlockLayoutService(repo *stubBlockLayoutRepo) service.BlockLayoutServiceInterface {
-	return service.NewBlockLayoutServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo)
+func newBlockLayoutService(repo *stubBlockLayoutRepo, storageRepo ...*stubBlockLayoutStorageRepo) service.BlockLayoutServiceInterface {
+	var storageRepository *stubBlockLayoutStorageRepo
+	if len(storageRepo) > 0 {
+		storageRepository = storageRepo[0]
+	} else {
+		storageRepository = &stubBlockLayoutStorageRepo{}
+	}
+	return service.NewBlockLayoutServiceImpl(&config.ApplicationConfig{ServiceName: "test-service"}, repo, storageRepository)
 }
 
 // -----------------------------------------------------------------------------
@@ -92,9 +115,12 @@ func TestBlockLayoutCreate(t *testing.T) {
 		repo := &stubBlockLayoutRepo{insertID: 7}
 		svc := newBlockLayoutService(repo)
 
-		data, status, err := svc.BlockLayoutCreate(ctx, request.BlockLayoutRequest{WarehouseID: 1, BlockName: "A"})
+		data, storageCount, status, err := svc.BlockLayoutCreate(ctx, request.BlockLayoutRequest{WarehouseID: 1, BlockName: "A"})
 		if err != nil || status != http.StatusCreated {
 			t.Fatalf("expect 201/nil, got %d/%v", status, err)
+		}
+		if storageCount != 0 {
+			t.Fatalf("expect no generated storage, got %d", storageCount)
 		}
 		if data.ID != 7 || data.BlockName != "A" || data.WarehouseID != 1 {
 			t.Fatalf("unexpected data: %+v", data)
@@ -108,9 +134,54 @@ func TestBlockLayoutCreate(t *testing.T) {
 		repo := &stubBlockLayoutRepo{insertErr: errors.New("db down")}
 		svc := newBlockLayoutService(repo)
 
-		_, status, err := svc.BlockLayoutCreate(ctx, request.BlockLayoutRequest{WarehouseID: 1, BlockName: "X"})
+		_, _, status, err := svc.BlockLayoutCreate(ctx, request.BlockLayoutRequest{WarehouseID: 1, BlockName: "X"})
 		if err == nil || status != http.StatusInternalServerError {
 			t.Fatalf("expect 500/error, got %d/%v", status, err)
+		}
+	})
+
+	t.Run("negative dimensions are rejected before insert", func(t *testing.T) {
+		xSum := -1
+		repo := &stubBlockLayoutRepo{}
+		svc := newBlockLayoutService(repo)
+
+		_, _, status, err := svc.BlockLayoutCreate(ctx, request.BlockLayoutRequest{
+			WarehouseID: 1,
+			BlockName:   "X",
+			XSum:        &xSum,
+		})
+		if err == nil || status != http.StatusBadRequest {
+			t.Fatalf("expect 400/error, got %d/%v", status, err)
+		}
+		if repo.insertCalled {
+			t.Fatal("block layout insert must not be called for invalid dimensions")
+		}
+	})
+
+	t.Run("create creates all coordinates and uses alphabetic columns", func(t *testing.T) {
+		xSum, ySum := 27, 1
+		layoutRepo := &stubBlockLayoutRepo{insertID: 12}
+		storageRepo := &stubBlockLayoutStorageRepo{}
+		svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+		_, count, status, err := svc.BlockLayoutCreate(ctx, request.BlockLayoutRequest{
+			WarehouseID: 3,
+			BlockName:   "Rack",
+			XSum:        &xSum,
+			YSum:        &ySum,
+		})
+		if err != nil || status != http.StatusCreated {
+			t.Fatalf("expect 201/nil, got %d/%v", status, err)
+		}
+		if count != 27 || len(storageRepo.insertData) != 27 {
+			t.Fatalf("expect 27 storages, count=%d inserted=%d", count, len(storageRepo.insertData))
+		}
+		last := storageRepo.insertData[len(storageRepo.insertData)-1]
+		if last.Name != "Rack-AA0" || last.XRow == nil || *last.XRow != 26 || last.YRow == nil || *last.YRow != 0 {
+			t.Fatalf("unexpected last storage: %+v", last)
+		}
+		if last.WarehouseID != 3 || last.BlockID != 12 || last.Status != 1 {
+			t.Fatalf("unexpected storage attributes: %+v", last)
 		}
 	})
 }
@@ -241,9 +312,12 @@ func TestBlockLayoutUpdate(t *testing.T) {
 		repo := &stubBlockLayoutRepo{updateRows: 1}
 		svc := newBlockLayoutService(repo)
 
-		status, err := svc.BlockLayoutUpdate(ctx, 1, request.BlockLayoutRequest{WarehouseID: 2, BlockName: "B"})
+		storageCount, status, err := svc.BlockLayoutUpdate(ctx, 1, request.BlockLayoutRequest{WarehouseID: 2, BlockName: "B"})
 		if err != nil || status != http.StatusOK {
 			t.Fatalf("expect 200/nil, got %d/%v", status, err)
+		}
+		if storageCount != 0 {
+			t.Fatalf("expect no generated storage, got %d", storageCount)
 		}
 	})
 
@@ -251,9 +325,111 @@ func TestBlockLayoutUpdate(t *testing.T) {
 		repo := &stubBlockLayoutRepo{updateRows: 0}
 		svc := newBlockLayoutService(repo)
 
-		status, err := svc.BlockLayoutUpdate(ctx, 99, request.BlockLayoutRequest{WarehouseID: 1, BlockName: "X"})
+		_, status, err := svc.BlockLayoutUpdate(ctx, 99, request.BlockLayoutRequest{WarehouseID: 1, BlockName: "X"})
 		if err == nil || status != http.StatusNotFound {
 			t.Fatalf("expect 404/error, got %d/%v", status, err)
+		}
+	})
+
+	t.Run("only expanded dimension adds storage", func(t *testing.T) {
+		oldX, oldY := 2, 2
+		newX, newY := 3, 2
+		layoutRepo := &stubBlockLayoutRepo{
+			getData:    entity.BlockLayout{ID: 5, WarehouseID: 7, BlockName: "A", XSum: &oldX, YSum: &oldY},
+			updateRows: 1,
+		}
+		storageRepo := &stubBlockLayoutStorageRepo{}
+		svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+		count, status, err := svc.BlockLayoutUpdate(ctx, 5, request.BlockLayoutRequest{
+			WarehouseID: 7,
+			BlockName:   "A",
+			XSum:        &newX,
+			YSum:        &newY,
+		})
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("expect 200/nil, got %d/%v", status, err)
+		}
+		if count != 2 || len(storageRepo.insertData) != 2 {
+			t.Fatalf("expect 2 storages for X-only expansion, count=%d inserted=%d", count, len(storageRepo.insertData))
+		}
+		for _, storage := range storageRepo.insertData {
+			if storage.XRow == nil || *storage.XRow != 2 {
+				t.Errorf("expected new x_row 2, got %+v", storage.XRow)
+			}
+		}
+	})
+
+	t.Run("Y-only expansion adds storage across existing X rows", func(t *testing.T) {
+		oldX, oldY := 2, 2
+		newX, newY := 2, 3
+		layoutRepo := &stubBlockLayoutRepo{
+			getData:    entity.BlockLayout{ID: 5, WarehouseID: 7, BlockName: "A", XSum: &oldX, YSum: &oldY},
+			updateRows: 1,
+		}
+		storageRepo := &stubBlockLayoutStorageRepo{}
+		svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+		count, status, err := svc.BlockLayoutUpdate(ctx, 5, request.BlockLayoutRequest{
+			WarehouseID: 7,
+			BlockName:   "A",
+			XSum:        &newX,
+			YSum:        &newY,
+		})
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("expect 200/nil, got %d/%v", status, err)
+		}
+		if count != 2 || len(storageRepo.insertData) != 2 {
+			t.Fatalf("expect 2 storages for Y-only expansion, count=%d inserted=%d", count, len(storageRepo.insertData))
+		}
+		for _, storage := range storageRepo.insertData {
+			if storage.YRow == nil || *storage.YRow != 2 {
+				t.Errorf("expected new y_row 2, got %+v", storage.YRow)
+			}
+		}
+	})
+
+	t.Run("both expanded dimensions add their edges and intersection once", func(t *testing.T) {
+		oldX, oldY := 2, 2
+		newX, newY := 3, 3
+		layoutRepo := &stubBlockLayoutRepo{
+			getData:    entity.BlockLayout{ID: 5, WarehouseID: 7, BlockName: "A", XSum: &oldX, YSum: &oldY},
+			updateRows: 1,
+		}
+		storageRepo := &stubBlockLayoutStorageRepo{}
+		svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+		count, status, err := svc.BlockLayoutUpdate(ctx, 5, request.BlockLayoutRequest{
+			WarehouseID: 7,
+			BlockName:   "A",
+			XSum:        &newX,
+			YSum:        &newY,
+		})
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("expect 200/nil, got %d/%v", status, err)
+		}
+		if count != 5 || len(storageRepo.insertData) != 5 {
+			t.Fatalf("expect 5 storages for 3x3 expansion, count=%d inserted=%d", count, len(storageRepo.insertData))
+		}
+	})
+
+	t.Run("storage repository error is returned", func(t *testing.T) {
+		newX, newY := 1, 1
+		layoutRepo := &stubBlockLayoutRepo{
+			getData:    entity.BlockLayout{ID: 5},
+			updateRows: 1,
+		}
+		storageRepo := &stubBlockLayoutStorageRepo{insertErr: errors.New("storage insert failed")}
+		svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+		_, status, err := svc.BlockLayoutUpdate(ctx, 5, request.BlockLayoutRequest{
+			WarehouseID: 7,
+			BlockName:   "A",
+			XSum:        &newX,
+			YSum:        &newY,
+		})
+		if err == nil || status != http.StatusInternalServerError {
+			t.Fatalf("expect 500/error, got %d/%v", status, err)
 		}
 	})
 }

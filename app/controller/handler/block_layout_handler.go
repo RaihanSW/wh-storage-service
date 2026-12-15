@@ -25,12 +25,12 @@ func NewBlockLayoutHandler(blockLayoutService service.BlockLayoutServiceInterfac
 
 // BlockLayoutCreate handles create block layout
 // @Summary create block layout
-// @Description create block layout
+// @Description create block layout and generate storage for its dimensions
 // @Tags block-layout
 // @Produce json
 // @Param	BlockLayoutRequest body  request.BlockLayoutRequest true "Create Block Layout Request Body"
 // @Param	Authorization	header	string	false "Bearer token"
-// @Success 201 {object}  httpresponse.SetResponse
+// @Success 201 {object}  response.BlockLayoutDataResponse
 // @Failure 400 {object}  httpresponse.SetResponse
 // @Router /block-layout [post]
 func (h *blockLayoutHandler) BlockLayoutCreate(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +50,7 @@ func (h *blockLayoutHandler) BlockLayoutCreate(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	data, status, err := h.blockLayoutService.BlockLayoutCreate(r.Context(), req)
+	data, storageCount, status, err := h.blockLayoutService.BlockLayoutCreate(r.Context(), req)
 	if err != nil {
 		httpresponse.ErrorHandler(r.Context(), err, status, &resp.GeneralResponse)
 		httpresponse.Response(w, r, resp, status)
@@ -59,6 +59,7 @@ func (h *blockLayoutHandler) BlockLayoutCreate(w http.ResponseWriter, r *http.Re
 
 	resp.IsSuccess = true
 	resp.Data = data
+	resp.StorageCreatedCount = storageCount
 	httpresponse.Response(w, r, resp, status)
 }
 
@@ -135,13 +136,13 @@ func (h *blockLayoutHandler) BlockLayoutGetByID(w http.ResponseWriter, r *http.R
 
 // BlockLayoutUpdate handles update block layout by id
 // @Summary update block layout by id
-// @Description update block layout by id
+// @Description update block layout by id and generate storage for expanded dimensions
 // @Tags block-layout
 // @Produce json
 // @Param	id	path	int	true "Block Layout ID"
 // @Param	BlockLayoutRequest body  request.BlockLayoutRequest true "Update Block Layout Request Body"
 // @Param	Authorization	header	string	false "Bearer token"
-// @Success 200 {object}  httpresponse.SetResponse
+// @Success 200 {object}  response.BlockLayoutResponse
 // @Failure 400 {object}  httpresponse.SetResponse
 // @Failure 404 {object}  httpresponse.SetResponse
 // @Router /block-layout/{id} [put]
@@ -169,7 +170,7 @@ func (h *blockLayoutHandler) BlockLayoutUpdate(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	status, err := h.blockLayoutService.BlockLayoutUpdate(r.Context(), id, req)
+	storageCount, status, err := h.blockLayoutService.BlockLayoutUpdate(r.Context(), id, req)
 	if err != nil {
 		httpresponse.ErrorHandler(r.Context(), err, status, &resp.GeneralResponse)
 		httpresponse.Response(w, r, resp, status)
@@ -177,6 +178,7 @@ func (h *blockLayoutHandler) BlockLayoutUpdate(w http.ResponseWriter, r *http.Re
 	}
 
 	resp.IsSuccess = true
+	resp.StorageCreatedCount = storageCount
 	httpresponse.Response(w, r, resp, status)
 }
 
