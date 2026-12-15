@@ -180,7 +180,7 @@ func TestBlockLayoutCreate(t *testing.T) {
 			t.Fatalf("expect 27 storages, count=%d inserted=%d", count, len(storageRepo.insertData))
 		}
 		last := storageRepo.insertData[len(storageRepo.insertData)-1]
-		if last.Name != "Rack-AA0" || last.XRow == nil || *last.XRow != 26 || last.YRow == nil || *last.YRow != 0 {
+		if last.Name != "Rack-AA1" || last.XRow == nil || *last.XRow != 27 || last.YRow == nil || *last.YRow != 1 {
 			t.Fatalf("unexpected last storage: %+v", last)
 		}
 		if last.WarehouseID != 3 || last.BlockID != 12 || last.Status != 1 {
@@ -357,8 +357,8 @@ func TestBlockLayoutUpdate(t *testing.T) {
 			t.Fatalf("expect 2 storages for X-only expansion, count=%d inserted=%d", count, len(storageRepo.insertData))
 		}
 		for _, storage := range storageRepo.insertData {
-			if storage.XRow == nil || *storage.XRow != 2 {
-				t.Errorf("expected new x_row 2, got %+v", storage.XRow)
+			if storage.XRow == nil || *storage.XRow != 3 {
+				t.Errorf("expected new x_row 3, got %+v", storage.XRow)
 			}
 		}
 	})
@@ -386,8 +386,8 @@ func TestBlockLayoutUpdate(t *testing.T) {
 			t.Fatalf("expect 2 storages for Y-only expansion, count=%d inserted=%d", count, len(storageRepo.insertData))
 		}
 		for _, storage := range storageRepo.insertData {
-			if storage.YRow == nil || *storage.YRow != 2 {
-				t.Errorf("expected new y_row 2, got %+v", storage.YRow)
+			if storage.YRow == nil || *storage.YRow != 3 {
+				t.Errorf("expected new y_row 3, got %+v", storage.YRow)
 			}
 		}
 	})
@@ -455,6 +455,89 @@ func TestBlockLayoutUpdate(t *testing.T) {
 			t.Fatalf("expect 200/no error/zero created, got count=%d status=%d err=%v", count, status, err)
 		}
 	})
+}
+
+func TestBlockLayoutUpdateBulkStorageCoordinates(t *testing.T) {
+	tests := []struct {
+		name       string
+		oldX, oldY int
+		newX, newY int
+		wantCoords [][2]int
+	}{
+		{
+			name: "create initial 3 by 3 layout",
+			newX: 3,
+			newY: 3,
+			wantCoords: [][2]int{
+				{1, 1}, {1, 2}, {1, 3},
+				{2, 1}, {2, 2}, {2, 3},
+				{3, 1}, {3, 2}, {3, 3},
+			},
+		},
+		{
+			name: "increase X only",
+			oldX: 3, oldY: 3,
+			newX: 4, newY: 3,
+			wantCoords: [][2]int{{4, 1}, {4, 2}, {4, 3}},
+		},
+		{
+			name: "increase Y only",
+			oldX: 3, oldY: 3,
+			newX: 3, newY: 4,
+			wantCoords: [][2]int{{1, 4}, {2, 4}, {3, 4}},
+		},
+		{
+			name: "increase X and Y",
+			oldX: 3, oldY: 3,
+			newX: 4, newY: 4,
+			wantCoords: [][2]int{
+				{4, 1}, {4, 2}, {4, 3},
+				{1, 4}, {2, 4}, {3, 4},
+				{4, 4},
+			},
+		},
+		{
+			name:       "shrink dimensions",
+			oldX:       3,
+			oldY:       3,
+			newX:       2,
+			newY:       2,
+			wantCoords: nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			oldX, oldY := tt.oldX, tt.oldY
+			newX, newY := tt.newX, tt.newY
+			layoutRepo := &stubBlockLayoutRepo{
+				getData:    entity.BlockLayout{ID: 5, WarehouseID: 7, BlockName: "A", XSum: &oldX, YSum: &oldY},
+				updateRows: 1,
+			}
+			storageRepo := &stubBlockLayoutStorageRepo{}
+			svc := newBlockLayoutService(layoutRepo, storageRepo)
+
+			count, status, err := svc.BlockLayoutUpdate(context.Background(), 5, request.BlockLayoutRequest{
+				WarehouseID: 7,
+				BlockName:   "A",
+				XSum:        &newX,
+				YSum:        &newY,
+			})
+			if err != nil || status != http.StatusOK {
+				t.Fatalf("expect 200/nil, got %d/%v", status, err)
+			}
+			if count != len(tt.wantCoords) || len(storageRepo.insertData) != len(tt.wantCoords) {
+				t.Fatalf("expected %d storages, count=%d inserted=%d", len(tt.wantCoords), count, len(storageRepo.insertData))
+			}
+
+			for i, want := range tt.wantCoords {
+				storage := storageRepo.insertData[i]
+				if storage.XRow == nil || storage.YRow == nil || *storage.XRow != want[0] || *storage.YRow != want[1] {
+					t.Errorf("storage[%d] coordinates = (%v, %v), want (%d, %d)", i, storage.XRow, storage.YRow, want[0], want[1])
+				}
+			}
+		})
+	}
 }
 
 func TestBlockLayoutDelete(t *testing.T) {

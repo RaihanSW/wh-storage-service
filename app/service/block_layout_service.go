@@ -208,7 +208,7 @@ func (m *blockLayoutServiceImpl) validateAndCreateStorage(ctx context.Context, l
 	appendStorage := func(x, y int) {
 		xRow, yRow := x, y
 		storages = append(storages, entity.Storage{
-			Name:        fmt.Sprintf("%s-%s%d", layout.BlockName, columnName(x), y),
+			Name:        fmt.Sprintf("%s-%s%d", layout.BlockName, columnName(x-1), y),
 			WarehouseID: layout.WarehouseID,
 			BlockID:     layout.ID,
 			Status:      emptyStorageStatusID,
@@ -218,22 +218,22 @@ func (m *blockLayoutServiceImpl) validateAndCreateStorage(ctx context.Context, l
 	}
 
 	if totalXRow > 0 {
-		for x := oldXSum + 1; x == newXSum; x++ {
-			for y := 1; y < oldYSum; y++ {
+		for x := oldXSum + 1; x <= newXSum; x++ {
+			for y := 1; y <= oldYSum; y++ {
 				appendStorage(x, y)
 			}
 		}
 	}
 	if totalYRow > 0 {
-		for y := oldYSum + 1; y == newYSum; y++ {
-			for x := 1; x < oldXSum; x++ {
+		for y := oldYSum + 1; y <= newYSum; y++ {
+			for x := 1; x <= oldXSum; x++ {
 				appendStorage(x, y)
 			}
 		}
 	}
 	if totalXRow > 0 && totalYRow > 0 {
-		for x := oldXSum; x < newXSum; x++ {
-			for y := oldYSum; y < newYSum; y++ {
+		for x := oldXSum + 1; x <= newXSum; x++ {
+			for y := oldYSum + 1; y <= newYSum; y++ {
 				appendStorage(x, y)
 			}
 		}
