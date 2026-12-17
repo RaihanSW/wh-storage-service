@@ -246,7 +246,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.StorageListResponse"
                         }
                     }
                 }
@@ -281,13 +281,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.StorageDataResponse"
                         }
                     },
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.StorageDataResponse"
                         }
                     },
                     "400": {
@@ -578,7 +578,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.StorageReadDataResponse"
                         }
                     },
                     "404": {
@@ -626,7 +626,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/httpresponse.SetResponse"
+                            "$ref": "#/definitions/response.StorageReadDataResponse"
                         }
                     },
                     "400": {
@@ -932,6 +932,47 @@ const docTemplate = `{
                 }
             }
         },
+        "entity.Storage": {
+            "type": "object",
+            "properties": {
+                "block_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "goods_uid": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "integer"
+                },
+                "uid": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "warehouse_id": {
+                    "type": "integer"
+                },
+                "x_row": {
+                    "type": "integer"
+                },
+                "y_row": {
+                    "type": "integer"
+                }
+            }
+        },
         "entity.StoragePlot": {
             "type": "object",
             "properties": {
@@ -947,6 +988,50 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "warehouse_id": {},
+                "x_row": {
+                    "type": "integer"
+                },
+                "y_row": {
+                    "type": "integer"
+                }
+            }
+        },
+        "entity.StorageRead": {
+            "type": "object",
+            "properties": {
+                "block_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "goods_uid": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "status_id": {
+                    "type": "integer"
+                },
+                "status_name": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "warehouse_id": {
+                    "type": "integer"
+                },
                 "x_row": {
                     "type": "integer"
                 },
@@ -1123,6 +1208,37 @@ const docTemplate = `{
                 }
             }
         },
+        "response.StorageDataResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/entity.Storage"
+                },
+                "is_success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.StorageListResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/entity.StorageRead"
+                    }
+                },
+                "is_success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
         "response.StoragePlotResponse": {
             "type": "object",
             "properties": {
@@ -1134,6 +1250,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/entity.StoragePlot"
                         }
                     }
+                },
+                "is_success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.StorageReadDataResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/entity.StorageRead"
                 },
                 "is_success": {
                     "type": "boolean"

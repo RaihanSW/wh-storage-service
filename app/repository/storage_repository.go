@@ -132,7 +132,7 @@ func (r *storageRepository) InsertBulkStorage(ctx context.Context, data []entity
 	return count, nil
 }
 
-func (r *storageRepository) GetAllStorage(ctx context.Context) ([]entity.Storage, error) {
+func (r *storageRepository) GetAllStorage(ctx context.Context) ([]entity.StorageRead, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeoutReplica)
 	defer cancel()
 
@@ -142,10 +142,10 @@ func (r *storageRepository) GetAllStorage(ctx context.Context) ([]entity.Storage
 	}
 	defer rows.Close()
 
-	list := make([]entity.Storage, 0)
+	list := make([]entity.StorageRead, 0)
 	for rows.Next() {
-		var data entity.Storage
-		if err := scanStorage(rows, &data); err != nil {
+		var data entity.StorageRead
+		if err := scanStorageRead(rows, &data); err != nil {
 			return nil, fmt.Errorf("repo.GetAllStorage (Scan): %w", err)
 		}
 		list = append(list, data)
@@ -203,31 +203,36 @@ func (r *storageRepository) GetStoragePlotData(ctx context.Context, blockID int)
 	return layout, storages, nil
 }
 
-func (r *storageRepository) GetStorageByUID(ctx context.Context, uid string) (entity.Storage, error) {
-	var data entity.Storage
+func (r *storageRepository) GetStorageByUID(ctx context.Context, uid string) (entity.StorageRead, error) {
+	var data entity.StorageRead
 
 	ctx, cancel := context.WithTimeout(ctx, r.timeoutReplica)
 	defer cancel()
 
-	err := r.dbReplica.QueryRowContext(ctx, query.GetStorageByUID, uid).Scan(
+	err := scanStorageRead(r.dbReplica.QueryRowContext(ctx, query.GetStorageByUID, uid), &data)
+	if err != nil {
+		return entity.StorageRead{}, fmt.Errorf("repo.GetStorageByUID (Scan): %w", err)
+	}
+
+	return data, nil
+}
+
+func scanStorageRead(row storageRowScanner, data *entity.StorageRead) error {
+	return row.Scan(
 		&data.UID,
 		&data.Name,
 		&data.GoodsUID,
 		&data.WarehouseID,
 		&data.BlockID,
-		&data.Status,
+		&data.StatusID,
 		&data.XRow,
 		&data.YRow,
 		&data.CreatedAt,
 		&data.CreatedBy,
 		&data.UpdatedAt,
 		&data.UpdatedBy,
+		&data.StatusName,
 	)
-	if err != nil {
-		return entity.Storage{}, fmt.Errorf("repo.GetStorageByUID (Scan): %w", err)
-	}
-
-	return data, nil
 }
 
 func (r *storageRepository) UpdateStorageByUID(ctx context.Context, data entity.Storage) (int64, error) {

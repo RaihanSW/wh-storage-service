@@ -38,10 +38,11 @@ SELECT EXISTS (
 `
 
 const GetAllStorage = `
-SELECT uid, name, goods_uid, warehouse_id, block_id, status, x_row, y_row,
-	created_at, created_by, updated_at, updated_by
-FROM "Storage".storage
-ORDER BY created_at;
+SELECT s.uid, s.name, s.goods_uid, s.warehouse_id, s.block_id, s.status, s.x_row, s.y_row,
+	s.created_at, s.created_by, s.updated_at, s.updated_by, ss.name
+FROM "Storage".storage s
+JOIN "Storage".storage_status ss ON ss.id = s.status
+ORDER BY s.created_at;
 `
 
 const GetBlockLayoutDimensionsByID = `
@@ -59,10 +60,11 @@ ORDER BY s.x_row, s.y_row;
 `
 
 const GetStorageByUID = `
-SELECT uid, name, goods_uid, warehouse_id, block_id, status, x_row, y_row,
-	created_at, created_by, updated_at, updated_by
-FROM "Storage".storage
-WHERE uid = $1;
+SELECT s.uid, s.name, s.goods_uid, s.warehouse_id, s.block_id, s.status, s.x_row, s.y_row,
+	s.created_at, s.created_by, s.updated_at, s.updated_by, ss.name
+FROM "Storage".storage s
+JOIN "Storage".storage_status ss ON ss.id = s.status
+WHERE s.uid = $1;
 `
 
 const UpdateStorageByUID = `

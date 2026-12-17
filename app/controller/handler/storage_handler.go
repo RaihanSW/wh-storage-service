@@ -31,8 +31,8 @@ func NewStorageHandler(storageService service.StorageServiceInterface) StorageHa
 // @Produce json
 // @Param	StorageRequest body  request.StorageRequest true "Create Storage Request Body"
 // @Param	Authorization	header	string	false "Bearer token"
-// @Success 200 {object}  httpresponse.SetResponse
-// @Success 201 {object}  httpresponse.SetResponse
+// @Success 200 {object}  response.StorageDataResponse
+// @Success 201 {object}  response.StorageDataResponse
 // @Failure 400 {object}  httpresponse.SetResponse
 // @Router /storage [post]
 func (h *storageHandler) StorageCreate(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +70,7 @@ func (h *storageHandler) StorageCreate(w http.ResponseWriter, r *http.Request) {
 // @Tags storage
 // @Produce json
 // @Param	Authorization	header	string	false "Bearer token"
-// @Success 200 {object}  httpresponse.SetResponse
+// @Success 200 {object}  response.StorageListResponse
 // @Router /storage [get]
 func (h *storageHandler) StorageGetAll(w http.ResponseWriter, r *http.Request) {
 
@@ -128,12 +128,12 @@ func (h *storageHandler) StorageGetPlot(w http.ResponseWriter, r *http.Request) 
 // @Produce json
 // @Param	uid	path	string	true "Storage UID"
 // @Param	Authorization	header	string	false "Bearer token"
-// @Success 200 {object}  httpresponse.SetResponse
+// @Success 200 {object}  response.StorageReadDataResponse
 // @Failure 404 {object}  httpresponse.SetResponse
 // @Router /storage/{uid} [get]
 func (h *storageHandler) StorageGetByID(w http.ResponseWriter, r *http.Request) {
 
-	resp := response.StorageGetDataResponse{Data: map[string]interface{}{}}
+	resp := response.StorageReadDataResponse{}
 
 	uid := chi.URLParam(r, "uid")
 
@@ -157,7 +157,7 @@ func (h *storageHandler) StorageGetByID(w http.ResponseWriter, r *http.Request) 
 // @Param	uid	path	string	true "Storage UID"
 // @Param	StorageRequest body  request.StorageRequest true "Update Storage Request Body"
 // @Param	Authorization	header	string	false "Bearer token"
-// @Success 200 {object}  httpresponse.SetResponse
+// @Success 200 {object}  response.StorageReadDataResponse
 // @Failure 400 {object}  httpresponse.SetResponse
 // @Failure 404 {object}  httpresponse.SetResponse
 // @Failure 409 {object}  httpresponse.SetResponse

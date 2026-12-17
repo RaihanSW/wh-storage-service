@@ -16,9 +16,14 @@ type StorageGetDataResponse struct {
 	Data interface{} `json:"data"`
 }
 
+type StorageReadDataResponse struct {
+	GeneralResponse
+	Data entity.StorageRead `json:"data"`
+}
+
 type StorageListResponse struct {
 	GeneralResponse
-	Data []entity.Storage `json:"data"`
+	Data []entity.StorageRead `json:"data"`
 }
 
 type StoragePlotResponse struct {

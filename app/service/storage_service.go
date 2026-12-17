@@ -53,7 +53,7 @@ func (m *storageServiceImpl) StorageCreate(ctx context.Context, req request.Stor
 	return data, http.StatusCreated, nil
 }
 
-func (m *storageServiceImpl) StorageGetAll(ctx context.Context) ([]entity.Storage, int, error) {
+func (m *storageServiceImpl) StorageGetAll(ctx context.Context) ([]entity.StorageRead, int, error) {
 	data, err := m.storageRepo.GetAllStorage(ctx)
 	if err != nil {
 		return nil, http.StatusInternalServerError, fmt.Errorf("uc.StorageGetAll (GetAllStorage) : %v", err)
@@ -89,7 +89,7 @@ func (m *storageServiceImpl) StorageGetPlot(ctx context.Context, blockID int) ([
 				Name:        "",
 				WarehouseID: "",
 				BlockID:     "",
-				StatusID:    0,
+				StatusID:    "",
 				StatusName:  "Unavailable",
 				XRow:        x + 1,
 				YRow:        y + 1,
@@ -109,13 +109,13 @@ func (m *storageServiceImpl) StorageGetPlot(ctx context.Context, blockID int) ([
 	return matrix, http.StatusOK, nil
 }
 
-func (m *storageServiceImpl) StorageGetByID(ctx context.Context, uid string) (entity.Storage, int, error) {
+func (m *storageServiceImpl) StorageGetByID(ctx context.Context, uid string) (entity.StorageRead, int, error) {
 	data, err := m.storageRepo.GetStorageByUID(ctx, uid)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return entity.Storage{}, http.StatusNotFound, fmt.Errorf("uc.StorageGetByID : storage not found")
+		return entity.StorageRead{}, http.StatusNotFound, fmt.Errorf("uc.StorageGetByID : storage not found")
 	case err != nil:
-		return entity.Storage{}, http.StatusInternalServerError, fmt.Errorf("uc.StorageGetByID (GetStorageByUID) : %v", err)
+		return entity.StorageRead{}, http.StatusInternalServerError, fmt.Errorf("uc.StorageGetByID (GetStorageByUID) : %v", err)
 	}
 
 	return data, http.StatusOK, nil

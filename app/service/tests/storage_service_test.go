@@ -9,6 +9,7 @@ package service_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -27,12 +28,12 @@ type stubStorageRepo struct {
 	insertDataResult entity.Storage
 	insertData       entity.Storage
 	insertErr        error
-	getAllData       []entity.Storage
+	getAllData       []entity.StorageRead
 	getAllErr        error
 	plotLayout       entity.BlockLayout
 	plotData         []entity.StoragePlot
 	plotErr          error
-	getData          entity.Storage
+	getData          entity.StorageRead
 	getErr           error
 	updateRows       int64
 	updateErr        error
@@ -53,7 +54,7 @@ func (s *stubStorageRepo) InsertStorage(ctx context.Context, data entity.Storage
 	return data, s.inserted, nil
 }
 
-func (s *stubStorageRepo) GetAllStorage(ctx context.Context) ([]entity.Storage, error) {
+func (s *stubStorageRepo) GetAllStorage(ctx context.Context) ([]entity.StorageRead, error) {
 	return s.getAllData, s.getAllErr
 }
 
@@ -61,7 +62,7 @@ func (s *stubStorageRepo) GetStoragePlotData(ctx context.Context, blockID int) (
 	return s.plotLayout, s.plotData, s.plotErr
 }
 
-func (s *stubStorageRepo) GetStorageByUID(ctx context.Context, uid string) (entity.Storage, error) {
+func (s *stubStorageRepo) GetStorageByUID(ctx context.Context, uid string) (entity.StorageRead, error) {
 	return s.getData, s.getErr
 }
 
@@ -146,7 +147,10 @@ func TestStorageGetAll(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("sukses -> 200 + list", func(t *testing.T) {
-		repo := &stubStorageRepo{getAllData: []entity.Storage{{UID: "S1"}, {UID: "S2"}}}
+		repo := &stubStorageRepo{getAllData: []entity.StorageRead{
+			{UID: "S1", StatusID: 1, StatusName: "Empty"},
+			{UID: "S2", StatusID: 2, StatusName: "Occupied"},
+		}}
 		svc := newStorageService(repo)
 
 		data, status, err := svc.StorageGetAll(ctx)
@@ -155,6 +159,23 @@ func TestStorageGetAll(t *testing.T) {
 		}
 		if len(data) != 2 {
 			t.Fatalf("expect 2 items, got %d", len(data))
+		}
+		if data[0].StatusID != 1 || data[0].StatusName != "Empty" {
+			t.Fatalf("expected status_id and status_name, got %+v", data[0])
+		}
+		serialized, err := json.Marshal(data[0])
+		if err != nil {
+			t.Fatalf("marshal storage read entity: %v", err)
+		}
+		var fields map[string]interface{}
+		if err := json.Unmarshal(serialized, &fields); err != nil {
+			t.Fatalf("unmarshal storage read entity: %v", err)
+		}
+		if _, exists := fields["status"]; exists {
+			t.Fatalf("response must not contain legacy status field: %s", serialized)
+		}
+		if fields["status_id"] != float64(1) || fields["status_name"] != "Empty" {
+			t.Fatalf("response missing status_id/status_name: %s", serialized)
 		}
 	})
 
@@ -233,7 +254,12 @@ func TestStorageGetByID(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ketemu -> 200 + data", func(t *testing.T) {
-		repo := &stubStorageRepo{getData: entity.Storage{UID: "S1", Name: "A-01-01"}}
+		repo := &stubStorageRepo{getData: entity.StorageRead{
+			UID:        "S1",
+			Name:       "A-01-01",
+			StatusID:   2,
+			StatusName: "Occupied",
+		}}
 		svc := newStorageService(repo)
 
 		data, status, err := svc.StorageGetByID(ctx, "S1")
@@ -242,6 +268,9 @@ func TestStorageGetByID(t *testing.T) {
 		}
 		if data.UID != "S1" || data.Name != "A-01-01" {
 			t.Fatalf("unexpected data: %+v", data)
+		}
+		if data.StatusID != 2 || data.StatusName != "Occupied" {
+			t.Fatalf("expected status_id and status_name, got %+v", data)
 		}
 	})
 

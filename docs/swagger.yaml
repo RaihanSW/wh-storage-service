@@ -24,6 +24,33 @@ definitions:
       y_sum:
         type: integer
     type: object
+  entity.Storage:
+    properties:
+      block_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      goods_uid:
+        type: string
+      name:
+        type: string
+      status:
+        type: integer
+      uid:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      warehouse_id:
+        type: integer
+      x_row:
+        type: integer
+      y_row:
+        type: integer
+    type: object
   entity.StoragePlot:
     properties:
       block_id: {}
@@ -35,6 +62,35 @@ definitions:
       uid:
         type: string
       warehouse_id: {}
+      x_row:
+        type: integer
+      y_row:
+        type: integer
+    type: object
+  entity.StorageRead:
+    properties:
+      block_id:
+        type: integer
+      created_at:
+        type: string
+      created_by:
+        type: string
+      goods_uid:
+        type: string
+      name:
+        type: string
+      status_id:
+        type: integer
+      status_name:
+        type: string
+      uid:
+        type: string
+      updated_at:
+        type: string
+      updated_by:
+        type: string
+      warehouse_id:
+        type: integer
       x_row:
         type: integer
       y_row:
@@ -151,6 +207,26 @@ definitions:
       storage_created_count:
         type: integer
     type: object
+  response.StorageDataResponse:
+    properties:
+      data:
+        $ref: '#/definitions/entity.Storage'
+      is_success:
+        type: boolean
+      message:
+        type: string
+    type: object
+  response.StorageListResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/entity.StorageRead'
+        type: array
+      is_success:
+        type: boolean
+      message:
+        type: string
+    type: object
   response.StoragePlotResponse:
     properties:
       data:
@@ -159,6 +235,15 @@ definitions:
             $ref: '#/definitions/entity.StoragePlot'
           type: array
         type: array
+      is_success:
+        type: boolean
+      message:
+        type: string
+    type: object
+  response.StorageReadDataResponse:
+    properties:
+      data:
+        $ref: '#/definitions/entity.StorageRead'
       is_success:
         type: boolean
       message:
@@ -319,7 +404,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.StorageListResponse'
       summary: list storage
       tags:
       - storage
@@ -342,11 +427,11 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.StorageDataResponse'
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.StorageDataResponse'
         "400":
           description: Bad Request
           schema:
@@ -399,7 +484,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.StorageReadDataResponse'
         "404":
           description: Not Found
           schema:
@@ -431,7 +516,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/httpresponse.SetResponse'
+            $ref: '#/definitions/response.StorageReadDataResponse'
         "400":
           description: Bad Request
           schema:
