@@ -16,3 +16,14 @@ type Storage struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 	UpdatedBy   string    `json:"updated_by"`
 }
+
+type StoragePlot struct {
+	UID         string      `json:"uid"`
+	Name        string      `json:"name"`
+	WarehouseID interface{} `json:"warehouse_id"`
+	BlockID     interface{} `json:"block_id"`
+	StatusID    interface{} `json:"status_id"`
+	StatusName  string      `json:"status_name"`
+	XRow        int         `json:"x_row"`
+	YRow        int         `json:"y_row"`
+}

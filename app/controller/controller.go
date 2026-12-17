@@ -83,6 +83,7 @@ func (c *Controller) StartRoute() *http.Server {
 		r.Use(middleware.GetLogMiddleware(*c.cfg))
 		r.Post("/", c.storageHandler.StorageCreate)
 		r.Get("/", c.storageHandler.StorageGetAll)
+		r.Get("/plot", c.storageHandler.StorageGetPlot)
 		r.Get("/{uid}", c.storageHandler.StorageGetByID)
 		r.Put("/{uid}", c.storageHandler.StorageUpdate)
 		r.Delete("/{uid}", c.storageHandler.StorageDelete)

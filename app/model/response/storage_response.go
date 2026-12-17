@@ -20,3 +20,8 @@ type StorageListResponse struct {
 	GeneralResponse
 	Data []entity.Storage `json:"data"`
 }
+
+type StoragePlotResponse struct {
+	GeneralResponse
+	Data [][]entity.StoragePlot `json:"data"`
+}

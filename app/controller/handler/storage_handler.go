@@ -2,7 +2,9 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
 	httpresponse "wh-storage-service/app/controller/handler/httpResponse"
 	"wh-storage-service/app/model/request"
 	"wh-storage-service/app/model/response"
@@ -75,6 +77,39 @@ func (h *storageHandler) StorageGetAll(w http.ResponseWriter, r *http.Request) {
 	var resp response.StorageListResponse
 
 	data, status, err := h.storageService.StorageGetAll(r.Context())
+	if err != nil {
+		httpresponse.ErrorHandler(r.Context(), err, status, &resp.GeneralResponse)
+		httpresponse.Response(w, r, resp, status)
+		return
+	}
+
+	resp.IsSuccess = true
+	resp.Data = data
+	httpresponse.Response(w, r, resp, status)
+}
+
+// StorageGetPlot handles a storage plot for a block layout
+// @Summary get storage plot by block
+// @Description return storage positions as an X-by-Y matrix for a block layout
+// @Tags storage
+// @Produce json
+// @Param block_id query int true "Block Layout ID"
+// @Param Authorization header string false "Bearer token"
+// @Success 200 {object} response.StoragePlotResponse
+// @Failure 400 {object} httpresponse.SetResponse
+// @Failure 404 {object} httpresponse.SetResponse
+// @Router /storage/plot/ [get]
+func (h *storageHandler) StorageGetPlot(w http.ResponseWriter, r *http.Request) {
+	var resp response.StoragePlotResponse
+	rawBlockID := r.URL.Query().Get("block_id")
+	blockID, err := strconv.Atoi(rawBlockID)
+	if err != nil {
+		httpresponse.ErrorHandler(r.Context(), fmt.Errorf("block_id must be a positive integer"), http.StatusBadRequest, &resp.GeneralResponse)
+		httpresponse.Response(w, r, resp, http.StatusBadRequest)
+		return
+	}
+
+	data, status, err := h.storageService.StorageGetPlot(r.Context(), blockID)
 	if err != nil {
 		httpresponse.ErrorHandler(r.Context(), err, status, &resp.GeneralResponse)
 		httpresponse.Response(w, r, resp, status)

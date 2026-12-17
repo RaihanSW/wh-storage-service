@@ -62,6 +62,53 @@ func (m *storageServiceImpl) StorageGetAll(ctx context.Context) ([]entity.Storag
 	return data, http.StatusOK, nil
 }
 
+func (m *storageServiceImpl) StorageGetPlot(ctx context.Context, blockID int) ([][]entity.StoragePlot, int, error) {
+	if blockID <= 0 {
+		return nil, http.StatusBadRequest, fmt.Errorf("uc.StorageGetPlot: block_id must be greater than zero")
+	}
+
+	layout, storages, err := m.storageRepo.GetStoragePlotData(ctx, blockID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, http.StatusNotFound, fmt.Errorf("uc.StorageGetPlot: block layout not found")
+	case err != nil:
+		return nil, http.StatusInternalServerError, fmt.Errorf("uc.StorageGetPlot (GetStoragePlotData): %w", err)
+	}
+
+	xSum, ySum := dimensionValue(layout.XSum), dimensionValue(layout.YSum)
+	if xSum < 0 || ySum < 0 {
+		return nil, http.StatusInternalServerError, fmt.Errorf("uc.StorageGetPlot: block layout dimensions must not be negative")
+	}
+
+	matrix := make([][]entity.StoragePlot, xSum)
+	for x := range matrix {
+		matrix[x] = make([]entity.StoragePlot, ySum)
+		for y := range matrix[x] {
+			matrix[x][y] = entity.StoragePlot{
+				UID:         "",
+				Name:        "",
+				WarehouseID: "",
+				BlockID:     "",
+				StatusID:    0,
+				StatusName:  "Unavailable",
+				XRow:        x + 1,
+				YRow:        y + 1,
+			}
+		}
+	}
+
+	for _, storage := range storages {
+		if storage.XRow < 1 || storage.XRow > xSum ||
+			storage.YRow < 1 || storage.YRow > ySum {
+			continue
+		}
+
+		matrix[storage.XRow-1][storage.YRow-1] = storage
+	}
+
+	return matrix, http.StatusOK, nil
+}
+
 func (m *storageServiceImpl) StorageGetByID(ctx context.Context, uid string) (entity.Storage, int, error) {
 	data, err := m.storageRepo.GetStorageByUID(ctx, uid)
 	switch {

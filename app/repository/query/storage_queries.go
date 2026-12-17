@@ -44,6 +44,20 @@ FROM "Storage".storage
 ORDER BY created_at;
 `
 
+const GetBlockLayoutDimensionsByID = `
+SELECT id, warehouse_id, block_name, x_sum, y_sum
+FROM "Storage".block_layout
+WHERE id = $1;
+`
+
+const GetStorageByBlockID = `
+SELECT s.uid, s.name, s.warehouse_id, s.block_id, s.status, ss.name, s.x_row, s.y_row
+FROM "Storage".storage s
+JOIN "Storage".storage_status ss ON ss.id = s.status
+WHERE s.block_id = $1
+ORDER BY s.x_row, s.y_row;
+`
+
 const GetStorageByUID = `
 SELECT uid, name, goods_uid, warehouse_id, block_id, status, x_row, y_row,
 	created_at, created_by, updated_at, updated_by

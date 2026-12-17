@@ -9,6 +9,7 @@ import (
 type StorageServiceInterface interface {
 	StorageCreate(ctx context.Context, req request.StorageRequest) (entity.Storage, int, error)
 	StorageGetAll(ctx context.Context) ([]entity.Storage, int, error)
+	StorageGetPlot(ctx context.Context, blockID int) ([][]entity.StoragePlot, int, error)
 	StorageGetByID(ctx context.Context, uid string) (entity.Storage, int, error)
 	StorageUpdate(ctx context.Context, uid string, req request.StorageRequest) (int, error)
 	StorageDelete(ctx context.Context, uid string) (int, error)

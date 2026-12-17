@@ -24,6 +24,22 @@ definitions:
       y_sum:
         type: integer
     type: object
+  entity.StoragePlot:
+    properties:
+      block_id: {}
+      name:
+        type: string
+      status_id: {}
+      status_name:
+        type: string
+      uid:
+        type: string
+      warehouse_id: {}
+      x_row:
+        type: integer
+      y_row:
+        type: integer
+    type: object
   httpresponse.SetResponse:
     properties:
       warehouse:
@@ -134,6 +150,19 @@ definitions:
         type: string
       storage_created_count:
         type: integer
+    type: object
+  response.StoragePlotResponse:
+    properties:
+      data:
+        items:
+          items:
+            $ref: '#/definitions/entity.StoragePlot'
+          type: array
+        type: array
+      is_success:
+        type: boolean
+      message:
+        type: string
     type: object
 info:
   contact: {}
@@ -416,6 +445,37 @@ paths:
           schema:
             $ref: '#/definitions/httpresponse.SetResponse'
       summary: update storage by uid
+      tags:
+      - storage
+  /storage/plot/:
+    get:
+      description: return storage positions as an X-by-Y matrix for a block layout
+      parameters:
+      - description: Block Layout ID
+        in: query
+        name: block_id
+        required: true
+        type: integer
+      - description: Bearer token
+        in: header
+        name: Authorization
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.StoragePlotResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpresponse.SetResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpresponse.SetResponse'
+      summary: get storage plot by block
       tags:
       - storage
   /storage/status:

@@ -157,6 +157,52 @@ func (r *storageRepository) GetAllStorage(ctx context.Context) ([]entity.Storage
 	return list, nil
 }
 
+func (r *storageRepository) GetStoragePlotData(ctx context.Context, blockID int) (entity.BlockLayout, []entity.StoragePlot, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.timeoutReplica)
+	defer cancel()
+
+	var layout entity.BlockLayout
+	err := r.dbReplica.QueryRowContext(ctx, query.GetBlockLayoutDimensionsByID, blockID).Scan(
+		&layout.ID,
+		&layout.WarehouseID,
+		&layout.BlockName,
+		&layout.XSum,
+		&layout.YSum,
+	)
+	if err != nil {
+		return entity.BlockLayout{}, nil, fmt.Errorf("repo.GetStoragePlotData (GetBlockLayoutDimensionsByID): %w", err)
+	}
+
+	rows, err := r.dbReplica.QueryContext(ctx, query.GetStorageByBlockID, blockID)
+	if err != nil {
+		return entity.BlockLayout{}, nil, fmt.Errorf("repo.GetStoragePlotData (GetStorageByBlockID): %w", err)
+	}
+	defer rows.Close()
+
+	storages := make([]entity.StoragePlot, 0)
+	for rows.Next() {
+		var storage entity.StoragePlot
+		if err := rows.Scan(
+			&storage.UID,
+			&storage.Name,
+			&storage.WarehouseID,
+			&storage.BlockID,
+			&storage.StatusID,
+			&storage.StatusName,
+			&storage.XRow,
+			&storage.YRow,
+		); err != nil {
+			return entity.BlockLayout{}, nil, fmt.Errorf("repo.GetStoragePlotData (Scan): %w", err)
+		}
+		storages = append(storages, storage)
+	}
+	if err := rows.Err(); err != nil {
+		return entity.BlockLayout{}, nil, fmt.Errorf("repo.GetStoragePlotData (Rows): %w", err)
+	}
+
+	return layout, storages, nil
+}
+
 func (r *storageRepository) GetStorageByUID(ctx context.Context, uid string) (entity.Storage, error) {
 	var data entity.Storage
 

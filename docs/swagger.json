@@ -288,6 +288,53 @@
                 }
             }
         },
+        "/storage/plot/": {
+            "get": {
+                "description": "return storage positions as an X-by-Y matrix for a block layout",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "get storage plot by block",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Block Layout ID",
+                        "name": "block_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bearer token",
+                        "name": "Authorization",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.StoragePlotResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpresponse.SetResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpresponse.SetResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/storage/status": {
             "get": {
                 "description": "list all storage statuses",
@@ -874,6 +921,29 @@
                 }
             }
         },
+        "entity.StoragePlot": {
+            "type": "object",
+            "properties": {
+                "block_id": {},
+                "name": {
+                    "type": "string"
+                },
+                "status_id": {},
+                "status_name": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "string"
+                },
+                "warehouse_id": {},
+                "x_row": {
+                    "type": "integer"
+                },
+                "y_row": {
+                    "type": "integer"
+                }
+            }
+        },
         "httpresponse.SetResponse": {
             "type": "object",
             "properties": {
@@ -1039,6 +1109,26 @@
                 },
                 "storage_created_count": {
                     "type": "integer"
+                }
+            }
+        },
+        "response.StoragePlotResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/entity.StoragePlot"
+                        }
+                    }
+                },
+                "is_success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
                 }
             }
         }

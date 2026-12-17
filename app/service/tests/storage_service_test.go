@@ -29,6 +29,9 @@ type stubStorageRepo struct {
 	insertErr        error
 	getAllData       []entity.Storage
 	getAllErr        error
+	plotLayout       entity.BlockLayout
+	plotData         []entity.StoragePlot
+	plotErr          error
 	getData          entity.Storage
 	getErr           error
 	updateRows       int64
@@ -52,6 +55,10 @@ func (s *stubStorageRepo) InsertStorage(ctx context.Context, data entity.Storage
 
 func (s *stubStorageRepo) GetAllStorage(ctx context.Context) ([]entity.Storage, error) {
 	return s.getAllData, s.getAllErr
+}
+
+func (s *stubStorageRepo) GetStoragePlotData(ctx context.Context, blockID int) (entity.BlockLayout, []entity.StoragePlot, error) {
+	return s.plotLayout, s.plotData, s.plotErr
 }
 
 func (s *stubStorageRepo) GetStorageByUID(ctx context.Context, uid string) (entity.Storage, error) {
@@ -161,6 +168,65 @@ func TestStorageGetAll(t *testing.T) {
 		}
 	})
 
+}
+
+func TestStorageGetPlot(t *testing.T) {
+	xSum, ySum := 3, 2
+	x1, y1 := 1, 1
+	x3, y2 := 3, 2
+	repo := &stubStorageRepo{
+		plotLayout: entity.BlockLayout{ID: 8, XSum: &xSum, YSum: &ySum},
+		plotData: []entity.StoragePlot{
+			{UID: "S1", Name: "A-11", WarehouseID: 2, BlockID: 8, StatusID: 1, StatusName: "Empty", XRow: x1, YRow: y1},
+			{UID: "S2", Name: "C-32", WarehouseID: 2, BlockID: 8, StatusID: 2, StatusName: "Occupied", XRow: x3, YRow: y2},
+		},
+	}
+	svc := newStorageService(repo)
+
+	matrix, status, err := svc.StorageGetPlot(context.Background(), 8)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("expect 200/nil, got %d/%v", status, err)
+	}
+	if len(matrix) != 3 || len(matrix[0]) != 2 || len(matrix[1]) != 2 || len(matrix[2]) != 2 {
+		t.Fatalf("expected 3x2 matrix, got dimensions: %d rows", len(matrix))
+	}
+	if matrix[0][0].UID != "S1" || matrix[0][0].StatusID != 1 || matrix[0][0].StatusName != "Empty" ||
+		matrix[0][0].WarehouseID != 2 || matrix[0][0].BlockID != 8 ||
+		matrix[0][0].XRow != 1 || matrix[0][0].YRow != 1 {
+		t.Fatalf("unexpected storage at (1,1): %+v", matrix[0][0])
+	}
+	if matrix[0][1].StatusID != "" || matrix[0][1].StatusName != "Unavailable" ||
+		matrix[1][0].StatusName != "Unavailable" || matrix[1][1].StatusName != "Unavailable" {
+		t.Fatalf("empty positions should be unavailable: %+v", matrix)
+	}
+	if matrix[0][1].UID != "" || matrix[0][1].Name != "" ||
+		matrix[0][1].WarehouseID != "" || matrix[0][1].BlockID != "" ||
+		matrix[0][1].StatusID != "" ||
+		matrix[0][1].XRow != 1 || matrix[0][1].YRow != 2 {
+		t.Fatalf("unavailable position should include empty storage fields and its coordinates: %+v", matrix[0][1])
+	}
+	if matrix[2][1].UID != "S2" || matrix[2][1].StatusID != 2 || matrix[2][1].StatusName != "Occupied" {
+		t.Fatalf("unexpected storage at (3,2): %+v", matrix[2][1])
+	}
+}
+
+func TestStorageGetPlotValidationAndNotFound(t *testing.T) {
+	t.Run("block id must be positive", func(t *testing.T) {
+		svc := newStorageService(&stubStorageRepo{})
+		_, status, err := svc.StorageGetPlot(context.Background(), 0)
+		if err == nil || status != http.StatusBadRequest {
+			t.Fatalf("expect 400/error, got %d/%v", status, err)
+		}
+	})
+
+	t.Run("unknown block layout -> 404", func(t *testing.T) {
+		repo := &stubStorageRepo{plotErr: sql.ErrNoRows}
+		svc := newStorageService(repo)
+		_, status, err := svc.StorageGetPlot(context.Background(), 99)
+		if err == nil || status != http.StatusNotFound {
+			t.Fatalf("expect 404/error, got %d/%v", status, err)
+		}
+	})
 }
 
 func TestStorageGetByID(t *testing.T) {
